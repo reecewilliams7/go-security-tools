@@ -26,7 +26,7 @@ A command-line tool for generating security artifacts directly in the terminal.
 | `--count` | `-c` | Number of keys to generate | `1` |
 | `--output-base64` | `-b` | Also output the private key as Base64 | `false` |
 | `--output-pem-keys` | `-p` | Also output PEM-encoded keys (asymmetric only) | `false` |
-| `--output-jwks` | `-j` | Also output all public keys as a JWKS JSON set | `false` |
+| `--output-jwks` | `-j` | Also output all public keys as a JWKS JSON set (not for `HS*` keys, which have no public half) | `false` |
 | `--output-path` | `-o` | Directory to write key files (omit for console output) | |
 
 **`client-credentials create` flags**

@@ -117,7 +117,9 @@ func (m jwkFormModel) update(msg tea.Msg) (jwkFormModel, tea.Cmd) {
 			case jwkFieldPEMKeys:
 				m.pemKeys = !m.pemKeys
 			case jwkFieldJWKS:
-				m.jwks = !m.jwks
+				if internaljwk.HasPublicKey(keyTypeOptions[m.keyTypeIdx]) {
+					m.jwks = !m.jwks
+				}
 			}
 			return m, nil
 		}
@@ -165,7 +167,7 @@ func (m jwkFormModel) submitCmd() tea.Cmd {
 	keyType := keyTypeOptions[m.keyTypeIdx]
 	base64 := m.base64
 	pemKeys := m.pemKeys
-	jwks := m.jwks
+	jwks := m.jwks && internaljwk.HasPublicKey(keyType)
 	outputPath := strings.TrimSpace(m.outputPath.Value())
 	outputFile := strings.TrimSpace(m.outputFile.Value())
 	if outputFile == "" {
@@ -211,26 +213,35 @@ func (m jwkFormModel) submitCmd() tea.Cmd {
 		}
 
 		if outputPath != "" {
-			return writeJWKFiles(creator, count, outputPath, outputFile, base64, pemKeys)
+			return writeJWKFiles(creator, count, outputPath, outputFile, base64, pemKeys, jwks)
 		}
 		return showJWKs(creator, keyType, count, base64, pemKeys, jwks)
 	}
 }
 
 // writeJWKFiles writes the keys to disk and lists the files that were created.
-func writeJWKFiles(creator jwk.JWKCreator, count int, outputPath, outputFile string, base64, pemKeys bool) tea.Msg {
+func writeJWKFiles(creator jwk.JWKCreator, count int, outputPath, outputFile string, base64, pemKeys, jwks bool) tea.Msg {
 	r := result{title: "Keys written to " + outputPath}
+	var outputs []*internaljwk.JWKOutput
 	for i := 1; i <= count; i++ {
 		o, err := creator.Create()
 		if err != nil {
 			return showError("Creating JWK", err)
 		}
+		outputs = append(outputs, o)
 		var written strings.Builder
 		w := internaljwk.NewFileJwkOutputWriter(&written, outputPath, outputFile, base64, pemKeys)
 		if err := w.Write(o, i); err != nil {
 			return showError("Writing JWK to file", err)
 		}
 		r.sections = append(r.sections, section{title: fmt.Sprintf("JWK %d · Files", i), body: written.String()})
+	}
+	if jwks {
+		var written strings.Builder
+		if err := internaljwk.WriteJWKSFile(&written, outputPath, outputFile, outputs); err != nil {
+			return showError("Writing JWKS to file", err)
+		}
+		r.sections = append(r.sections, section{title: "JWKS · File", body: written.String()})
 	}
 	return showResult(r)
 }
@@ -273,11 +284,15 @@ func showJWKs(creator jwk.JWKCreator, keyType string, count int, base64, pemKeys
 }
 
 func (m jwkFormModel) page(width int) page {
+	jwksField := renderToggle(m.focused == jwkFieldJWKS, "Output JWKS", m.jwks)
+	if keyType := keyTypeOptions[m.keyTypeIdx]; !internaljwk.HasPublicKey(keyType) {
+		jwksField = renderField(m.focused == jwkFieldJWKS, "Output JWKS", mutedStyle.Render("not available: "+keyType+" has no public key"))
+	}
 	body := renderSelector(m.focused == jwkFieldKeyType, "Key type", keyTypeOptions, m.keyTypeIdx) +
 		renderInput(m.focused == jwkFieldCount, "Count", m.countInput, width) +
 		renderToggle(m.focused == jwkFieldBase64, "Output Base64", m.base64) +
 		renderToggle(m.focused == jwkFieldPEMKeys, "Output PEM keys", m.pemKeys) +
-		renderToggle(m.focused == jwkFieldJWKS, "Output JWKS", m.jwks) +
+		jwksField +
 		renderInput(m.focused == jwkFieldOutputPath, "Output path", m.outputPath, width) +
 		renderInput(m.focused == jwkFieldOutputFile, "Output file", m.outputFile, width) +
 		renderButton(m.focused == jwkFieldSubmit, "Generate")

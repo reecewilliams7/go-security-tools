@@ -254,3 +254,42 @@ func TestJWTStatus(t *testing.T) {
 		})
 	}
 }
+
+func TestJWKSFile(t *testing.T) {
+	// right moves from RSA-2048 to the given key type.
+	tests := []struct {
+		name     string
+		right    int
+		wantFile bool
+	}{
+		{name: "ECDSA-P256", right: 2, wantFile: true},
+		{name: "HS256", right: 7, wantFile: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			m, _ := newTestModel(t, 80, 24)
+			// Turn JWKS on while RSA is selected, then go back and change the type.
+			m = press(t, m, "enter", "tab", "tab", "tab", "tab", "space", "up", "up", "up", "up")
+			for range tt.right {
+				m = press(t, m, "right")
+			}
+			if got := strings.Contains(m.View(), "not available"); got == tt.wantFile {
+				t.Errorf("JWKS shown as unavailable = %v, want %v", got, !tt.wantFile)
+			}
+			m = press(t, m, "tab", "tab", "tab", "tab", "tab", dir, "tab", "tab", "enter")
+
+			sections := m.result.result.sections
+			if got := sections[len(sections)-1].title == "JWKS · File"; got != tt.wantFile {
+				t.Errorf("results list the JWKS file = %v, want %v", got, tt.wantFile)
+			}
+			_, err := os.Stat(filepath.Join(dir, "create-jwk.jwks"))
+			if got := err == nil; got != tt.wantFile {
+				t.Errorf("JWKS file exists = %v, want %v", got, tt.wantFile)
+			}
+			if _, err := os.Stat(filepath.Join(dir, "create-jwk-1.jwk")); err != nil {
+				t.Errorf("private key file: %v", err)
+			}
+		})
+	}
+}

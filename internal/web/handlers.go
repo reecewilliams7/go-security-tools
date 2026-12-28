@@ -157,6 +157,12 @@ func (s *Server) handleJWKPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if outputJWKS && !internaljwk.HasPublicKey(keyType) {
+		data.Error = fmt.Sprintf("JWKS output is not available for %s: %v", keyType, internaljwk.ErrNoPublicKey)
+		s.render(w, "jwk", data)
+		return
+	}
+
 	creator, err := buildJWKCreator(keyType)
 	if err != nil {
 		data.Error = err.Error()

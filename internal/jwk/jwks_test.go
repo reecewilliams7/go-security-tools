@@ -5,6 +5,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/lestrrat-go/jwx/v2/jwk"
@@ -39,20 +40,22 @@ func TestMarshalJWKS(t *testing.T) {
 		in      []*JWKOutput
 		want    []string // member that identifies each key, in order
 		absent  string
-		wantErr bool
+		wantErr error
 	}{
 		{name: "asymmetric keys expose only the public half", in: []*JWKOutput{asymmetric}, want: []string{"x"}, absent: "d"},
-		{name: "symmetric keys are included whole", in: []*JWKOutput{symmetric}, want: []string{"k"}},
-		{name: "mixed keys keep their order", in: []*JWKOutput{symmetric, asymmetric}, want: []string{"k", "x"}},
-		{name: "missing key", in: []*JWKOutput{{}}, wantErr: true},
+		{name: "symmetric keys are rejected", in: []*JWKOutput{symmetric}, wantErr: ErrNoPublicKey},
+		{name: "one symmetric key rejects the whole set", in: []*JWKOutput{asymmetric, symmetric}, wantErr: ErrNoPublicKey},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := MarshalJWKS(tt.in)
-			if (err != nil) != tt.wantErr {
+			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("MarshalJWKS() err = %v, wantErr %v", err, tt.wantErr)
 			}
-			if tt.wantErr {
+			if tt.wantErr != nil {
+				if got != nil {
+					t.Errorf("MarshalJWKS() = %s, want no output", got)
+				}
 				return
 			}
 			var set struct {

@@ -7,7 +7,7 @@ LDFLAGS := -ldflags "-s -w -X main.Version=$(VERSION) -X main.Commit=$(COMMIT) -
 # Keep in lockstep with the version pinned in .github/workflows/ci.yml.
 GOLANGCI_VERSION := v2.16.0
 
-.PHONY: build $(APPS) test vet lint lint-install fmt fmt-check docs run-tui run-web
+.PHONY: build $(APPS) test vet lint lint-install fmt fmt-check docs run-tui run-web clean
 
 build: $(APPS)
 
@@ -44,3 +44,6 @@ run-tui: gst-tui
 
 run-web: gst-web
 	./bin/gst-web
+
+clean:
+	rm -rf bin/

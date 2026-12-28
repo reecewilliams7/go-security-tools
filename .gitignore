@@ -21,3 +21,4 @@ vendor/
 /dist/
 /gst
 /gst-tui
+/gst-web

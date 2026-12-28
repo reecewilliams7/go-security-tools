@@ -72,6 +72,7 @@ func TestPostForms(t *testing.T) {
 		{name: "jwk count", path: "/jwk", form: url.Values{"keyType": {"ECDSA-P256"}, "count": {"2"}}, want: "2 keys generated"},
 		{name: "jwk count out of range", path: "/jwk", form: url.Values{"keyType": {"HS256"}, "count": {"11"}}, want: "1 key generated"},
 		{name: "jwk bad type", path: "/jwk", form: url.Values{"keyType": {"nope"}}, want: "invalid key type"},
+		{name: "jwks for symmetric key", path: "/jwk", form: url.Values{"keyType": {"HS256"}, "outputJWKS": {"on"}}, want: "JWKS output is not available for HS256"},
 		{name: "credentials", path: "/client-credentials", form: url.Values{"clientIdType": {"nanoid"}, "secretType": {"crypto-rand"}, "count": {"3"}}, want: "3 credential pairs generated"},
 		{name: "credentials bad id type", path: "/client-credentials", form: url.Values{"clientIdType": {"nope"}, "secretType": {"crypto-rand"}}, want: "invalid client ID type"},
 		{name: "pkce", path: "/pkce", form: url.Values{"count": {"2"}}, want: "2 PKCE pairs generated"},

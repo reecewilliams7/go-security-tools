@@ -3,7 +3,6 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -14,7 +13,7 @@ import (
 func init() {
 	createJwkCmd.Flags().BoolP(OutputBase64Flag, "b", false, "Whether to output the JWK as a Base64 string.")
 	createJwkCmd.Flags().BoolP(OutputPemKeysFlag, "p", false, "Whether to output the JWK RSA private/public key pair as PEM encoded strings.")
-	createJwkCmd.Flags().BoolP(OutputJWKSFlag, "j", false, "Whether to output all public keys combined as a JWKS (JSON Web Key Set).")
+	createJwkCmd.Flags().BoolP(OutputJWKSFlag, "j", false, "Whether to output all public keys combined as a JWKS (JSON Web Key Set). Not available for HS256, HS384 or HS512.")
 	createJwkCmd.Flags().StringP(OutputPathFlag, "o", "", "The path to write the JWK output to. Will withhold output from the console when specified.")
 	createJwkCmd.Flags().StringP(OutputFileFlag, "f", OutputFileDefault, "The name of the file(s) to write to.")
 	createJwkCmd.Flags().IntP(CountFlag, "c", 1, "The count to create.")
@@ -64,6 +63,11 @@ var createJwkCmd = &cobra.Command{
 			return err
 		}
 
+		// Check before generating, so a failed run leaves no key files behind.
+		if outputJWKS && !internaljwk.HasPublicKey(jwkAlgorithm) {
+			return fmt.Errorf("--%s cannot be used with %s: %w", OutputJWKSFlag, jwkAlgorithm, internaljwk.ErrNoPublicKey)
+		}
+
 		jwkWriter, err := buildJWKWriter(outputPath, outputFile, outputBase64, outputPemKeys)
 		if err != nil {
 			return err
@@ -83,22 +87,17 @@ var createJwkCmd = &cobra.Command{
 			outputs = append(outputs, o)
 		}
 
-		if outputJWKS {
-			jwksJSON, err := internaljwk.MarshalJWKS(outputs)
-			if err != nil {
-				return fmt.Errorf("building JWKS: %w", err)
-			}
-			if len(outputPath) > 0 {
-				dest := filepath.Join(outputPath, outputFile+".jwks")
-				if err := os.WriteFile(dest, jwksJSON, 0644); err != nil {
-					return fmt.Errorf("writing JWKS file: %w", err)
-				}
-				fmt.Printf("JWKS written to: %s\n", dest)
-			} else {
-				fmt.Printf("\nJWKS (Public Keys):\n%s\n", jwksJSON)
-			}
+		if !outputJWKS {
+			return nil
 		}
-
+		if outputPath != "" {
+			return internaljwk.WriteJWKSFile(os.Stdout, outputPath, outputFile, outputs)
+		}
+		jwksJSON, err := internaljwk.MarshalJWKS(outputs)
+		if err != nil {
+			return fmt.Errorf("building JWKS: %w", err)
+		}
+		fmt.Printf("\nJWKS (Public Keys):\n%s\n", jwksJSON)
 		return nil
 	},
 }

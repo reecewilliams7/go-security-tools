@@ -81,6 +81,7 @@ func (m ccFormModel) update(msg tea.Msg) (ccFormModel, tea.Cmd) {
 			}
 			m = m.moveFocus(1)
 			return m, nil
+		// Left and right change selectors here, and move the cursor in text inputs below.
 		case "left":
 			switch m.focused {
 			case ccFieldIDType:
@@ -96,7 +97,6 @@ func (m ccFormModel) update(msg tea.Msg) (ccFormModel, tea.Cmd) {
 					m.secretEncodingIdx--
 				}
 			}
-			return m, nil
 		case "right":
 			switch m.focused {
 			case ccFieldIDType:
@@ -112,7 +112,6 @@ func (m ccFormModel) update(msg tea.Msg) (ccFormModel, tea.Cmd) {
 					m.secretEncodingIdx++
 				}
 			}
-			return m, nil
 		}
 	}
 

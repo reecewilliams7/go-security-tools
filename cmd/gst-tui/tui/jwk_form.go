@@ -100,16 +100,15 @@ func (m jwkFormModel) update(msg tea.Msg) (jwkFormModel, tea.Cmd) {
 			}
 			m = m.moveFocus(1)
 			return m, nil
+		// Left and right change selectors here, and move the cursor in text inputs below.
 		case "left":
 			if m.focused == jwkFieldKeyType && m.keyTypeIdx > 0 {
 				m.keyTypeIdx--
 			}
-			return m, nil
 		case "right":
 			if m.focused == jwkFieldKeyType && m.keyTypeIdx < len(keyTypeOptions)-1 {
 				m.keyTypeIdx++
 			}
-			return m, nil
 		case " ":
 			switch m.focused {
 			case jwkFieldBase64:

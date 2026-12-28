@@ -310,3 +310,24 @@ func TestSpacesInJWKForm(t *testing.T) {
 		}
 	}
 }
+
+func TestArrowKeysMoveTheCursorInInputs(t *testing.T) {
+	m, _ := newTestModel(t, 80, 24)
+
+	jwkForm := press(t, m, "enter", "tab", "tab", "tab", "tab", "tab", "ac", "left", "b", "right", "d")
+	if got := jwkForm.jwk.outputPath.Value(); got != "abcd" {
+		t.Errorf("output path = %q, want %q", got, "abcd")
+	}
+	if jwkForm.jwk.keyTypeIdx != 0 {
+		t.Errorf("keyTypeIdx = %d after arrows in an input, want 0", jwkForm.jwk.keyTypeIdx)
+	}
+
+	ccForm := press(t, m, "down", "enter", "13", "left", "2")
+	if got := ccForm.cc.countInput.Value(); got != "123" {
+		t.Errorf("count = %q, want %q", got, "123")
+	}
+	ccForm = press(t, ccForm, "tab", "right")
+	if ccForm.cc.idTypeIdx != 1 {
+		t.Errorf("idTypeIdx = %d after right on the selector, want 1", ccForm.cc.idTypeIdx)
+	}
+}

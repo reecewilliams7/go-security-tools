@@ -55,7 +55,7 @@ var createClientCredentialsCmd = &cobra.Command{
 
 			cc, err := ccc.CreateClientCredentials()
 			if err != nil {
-				return err
+				return fmt.Errorf("creating client credentials: %w", err)
 			}
 
 			fmt.Println("Client ID:")
@@ -68,4 +68,3 @@ var createClientCredentialsCmd = &cobra.Command{
 		return nil
 	},
 }
-

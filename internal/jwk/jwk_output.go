@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 
 	"github.com/lestrrat-go/jwx/v2/jwa"
 	"github.com/lestrrat-go/jwx/v2/jwk"
@@ -29,12 +30,12 @@ func NewJWKOutput(
 
 	jsonBuf, err := json.Marshal(key)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("marshalling JWK: %w", err)
 	}
 
 	j.JWKString, err = getJSONOutputFromKey(j.JWK)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("formatting JWK: %w", err)
 	}
 
 	j.Base64JWK = base64.StdEncoding.EncodeToString(jsonBuf)
@@ -46,12 +47,12 @@ func NewJWKOutput(
 
 	publicKey, err := jwk.PublicKeyOf(key)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("deriving public JWK: %w", err)
 	}
 
 	j.JWKPublicString, err = getJSONOutputFromKey(publicKey)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("formatting public JWK: %w", err)
 	}
 
 	j.JWKPublic = publicKey
@@ -70,12 +71,12 @@ func NewJWKOutput(
 func getJSONOutputFromKey(key jwk.Key) (string, error) {
 	jsonBuf, err := json.Marshal(key)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("marshalling JWK: %w", err)
 	}
 
 	buf := &bytes.Buffer{}
 	if err := json.Indent(buf, jsonBuf, "", "  "); err != nil {
-		return "", err
+		return "", fmt.Errorf("indenting JWK: %w", err)
 	}
 
 	return buf.String(), nil

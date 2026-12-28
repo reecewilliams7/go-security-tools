@@ -1,175 +1,96 @@
-# AGENTS.md
+# AGENTS.md — go-security-tools
 
-This document provides guidance for AI agents working with the `go-security-tools` repository.
+`go-security-tools` generates and inspects OAuth 2.0 / OpenID Connect artifacts:
+JSON Web Keys, client credentials, PKCE pairs and decoded JWTs. It ships three
+apps (`gst` CLI, `gst-tui` terminal UI, `gst-web` web UI) over importable Go
+packages.
 
-## Project Overview
+`github.com/reecewilliams7/go-security-tools` · Go version: the `go` directive in `go.mod`
 
-`go-security-tools` (gst) is a Go-based CLI tool providing security-related utilities for OAuth 2.0, OpenID Connect, and JWK (JSON Web Key) management. The project follows idiomatic Go patterns with a clean separation of concerns and interface-based dependency injection.
-
-## Technology Stack
-
-- **Language**: Go 1.25+
-- **CLI Framework**: [Cobra](https://github.com/spf13/cobra) with [Viper](https://github.com/spf13/viper) for configuration
-- **JWK Library**: [lestrrat-go/jwx/v2](https://github.com/lestrrat-go/jwx)
-- **UUID Libraries**: `google/uuid`, `lithammer/shortuuid`
-
-## Repository Structure
+## Layout
 
 ```
-go-security-tools/
-├── cmd/                          # Application entry points
-│   ├── gst/                      # Main CLI application
-│   │   ├── main.go               # Entry point
-│   │   └── cmd/                  # Cobra command definitions
-│   │       ├── root.go           # Root command setup
-│   │       ├── di.go             # Dependency injection/factory functions
-│   │       ├── constants.go      # CLI flags and constants
-│   │       ├── jwk.go            # JWK parent command
-│   │       ├── jwk_create.go     # JWK creation command
-│   │       ├── client_credentials.go       # Client credentials parent command
-│   │       ├── client_credentials_create.go # Client credentials creation command
-│   │       └── version.go        # Version command
-│   └── create-docs/              # Documentation generator
-│       └── main.go
-├── clientcredentials/            # OAuth 2.0 / OIDC client credentials package
-│   ├── client_credentials.go     # ClientCredentials struct
-│   ├── client_credentials_creator.go  # Creator orchestrator
-│   ├── client_id_creator.go      # ClientIDCreator interface
-│   ├── client_secret_creator.go  # ClientSecretCreator interface
-│   ├── uuidv7_client_id_creator.go    # UUIDv7 implementation
-│   ├── short_uuid_client_id_creator.go # ShortUUID implementation
-│   ├── crypto_rand_client_secret_creator.go # Crypto-secure secret generator
-│   └── crypto_source.go          # Cryptographic random source
-├── jwk/                          # Public JWK creation package
-│   ├── jwk_creator.go            # JWKCreator interface
-│   ├── rsa_jwk_creator.go        # RSA key implementation
-│   └── ecdsa_jwk_creator.go      # ECDSA key implementation
-├── internal/                     # Internal packages (not exported)
-│   └── jwk/
-│       ├── jwk_output.go         # JWKOutput data structure
-│       ├── jwk_output_writer.go  # JWKOutputWriter interface
-│       ├── file_jwk_output_writer.go  # File output implementation
-│       └── fmt_jwk_output_writer.go   # Console output implementation
-└── docs/                         # Auto-generated CLI documentation
+cmd/
+  gst/                 CLI entry point; cmd/ holds the cobra commands, di.go the wiring
+  gst-tui/             terminal UI entry point; tui/ holds the Bubble Tea models
+  gst-web/             web server entry point: slog, timeouts, graceful shutdown
+  create-docs/         generates docs/gst*.md from the cobra commands
+clientcredentials/     public: client ID and client secret creators
+jwk/                   public: RSA, ECDSA, OKP and HMAC key creators
+pkce/                  public: S256 verifier/challenge creator
+internal/
+  jwk/                 JWKOutput, console/file writers, MarshalJWKS
+  jwt/                 JWT decoding (no signature verification)
+  web/                 web handlers and embedded HTML templates
+docs/                  gst*.md is generated from the commands; run `make docs`
+openspec/              behaviour specs (specs/) and proposed changes (changes/)
+plan/REQUIREMENTS.md   the original requirements, superseded by openspec/specs/
 ```
 
-## Architecture Patterns
-
-### Interface-Based Design
-
-The codebase uses interfaces to enable flexibility and testability:
-
-- **`ClientIDCreator`**: Interface for generating client IDs
-  - Implementations: `UUIDv7ClientIDCreator`, `ShortUUIDClientIDCreator`
-- **`ClientSecretCreator`**: Interface for generating client secrets
-  - Implementations: `CryptoRandClientSecretCreator`
-- **`JWKCreator`**: Interface for creating JSON Web Keys
-  - Implementations: `RSAJSONWebKeyCreator`, `ECDSAJWKCreator`
-- **`JWKOutputWriter`**: Interface for writing JWK output
-  - Implementations: `FileJwkOutputWriter`, `FmtJWKOutputWriter`
-
-### Dependency Injection
-
-The `cmd/gst/cmd/di.go` file contains factory functions that wire up implementations based on CLI flags:
-- `buildClientCredentialsCreator()` - Creates client credentials creator with appropriate ID/secret generators
-- `buildJWKCreator()` - Creates JWK creator based on algorithm selection
-- `buildJWKWriter()` - Creates appropriate output writer (file or console)
-
-### Package Visibility
-
-- **Public packages** (`clientcredentials/`, `jwk/`): Can be imported by external projects
-- **Internal packages** (`internal/jwk/`): Private implementation details, not importable externally
-
-## CLI Commands
-
-The tool is invoked as `gst` with the following command structure:
-
-```
-gst
-├── client-credentials
-│   └── create        # Create OAuth 2.0 client credentials
-├── jwk
-│   └── create        # Create JSON Web Keys
-└── version           # Display version information
-```
-
-### Key CLI Flags
-
-**JWK Creation:**
-- `--kty` / `-k`: Key type (`RSA-2048`, `RSA-4096`, `ECDSA-P256`, `ECDSA-P384`, `ECDSA-P521`)
-- `--output-base64` / `-b`: Output JWK as Base64
-- `--output-pem-keys` / `-p`: Output PEM-encoded keys
-- `--output-path` / `-o`: Write to file instead of console
-- `--count` / `-c`: Number of keys to create
-
-**Client Credentials Creation:**
-- `--client-id-type` / `-t`: ID type (`uuidv7`, `short-uuid`)
-- `--client-secret-type` / `-s`: Secret type (`crypto-rand`)
-- `--count` / `-c`: Number of credential pairs to create
-
-### Environment Variables
-
-All flags can be set via environment variables with `GST_` prefix (hyphens become underscores):
-- `GST_KTY`, `GST_OUTPUT_BASE64`, `GST_CLIENT_ID_TYPE`, etc.
-
-## Development Guidelines
-
-### Running Tests
+## Build, run, test
 
 ```bash
-go test ./...
+make build        # bin/gst, bin/gst-tui, bin/gst-web, with version info
+make test         # go test ./... -race -cover
+make lint         # golangci-lint v2 (make lint-install installs the pinned version)
+make fmt vet
+make docs         # after changing any command or flag
+make run-tui
+make run-web      # http://localhost:8080
 ```
 
-### Building the CLI
+CI runs the same steps, so a red build can be reproduced locally.
 
-```bash
-go build -o gst ./cmd/gst
-```
+## Configuration
 
-### Generating Documentation
+CLI flags take precedence over `GST_*` environment variables, which take
+precedence over defaults. Hyphens become underscores: `--output-base64` is
+`GST_OUTPUT_BASE64`. A new flag needs a constant in `cmd/gst/cmd/constants.go`,
+a flag definition, and a `viper.BindPFlag` call in the command's `PreRunE`;
+without the binding the flag is silently ignored.
 
-```bash
-./create-docs.sh
-# or
-go run ./cmd/create-docs
-```
+## Architecture
 
-### Adding New Features
+- Public packages expose a small `Create()` interface with one implementation
+  per algorithm. The apps choose an implementation and never generate key
+  material themselves.
+- `package main` only wires things together. Nothing under `internal/` imports `cmd/`.
+- Adding an algorithm or ID type means wiring it in **three** places:
+  `cmd/gst/cmd/di.go`, `cmd/gst-tui/tui/*_form.go` and `internal/web/handlers.go`.
 
-1. **New Client ID Type**: Implement `ClientIDCreator` interface in `clientcredentials/`
-2. **New Secret Type**: Implement `ClientSecretCreator` interface in `clientcredentials/`
-3. **New JWK Algorithm**: Implement `JWKCreator` interface in `jwk/`
-4. **New Output Format**: Implement `JWKOutputWriter` interface in `internal/jwk/`
+## Key libraries
 
-Then update `cmd/gst/cmd/di.go` factory functions and `constants.go` with new options.
+- **spf13/cobra, spf13/viper** — CLI commands and configuration.
+- **lestrrat-go/jwx/v2** — JWK encoding, key IDs and PEM.
+- **google/uuid, lithammer/shortuuid** — client IDs.
+- **charmbracelet/bubbletea, bubbles, lipgloss** — terminal UI.
 
-### Code Style
+## Conventions
 
-- Follow standard Go conventions and `gofmt`
-- Use descriptive names for interfaces (suffix with `-er` pattern: `Creator`, `Writer`)
-- Keep packages focused on single responsibility
-- Write unit tests alongside implementations (`*_test.go` files)
+- Randomness comes from `crypto/rand`. Never log key material or secrets.
+- Private key files are created with mode `0600`.
+- Wrap errors with `%w` and a lower-case description of what was being done.
+  Only `main` decides to exit.
+- `gst-web` logs with an injected `*slog.Logger`; there are no global loggers.
+- Import groups: stdlib, third-party, then this module.
+- Tests sit beside the code, table-driven where it helps. `make test` and
+  `make lint` must pass before a change is done.
+- File names: interface in `<concept>.go`, implementation in
+  `<implementation>_<concept>.go`.
 
-## File Naming Conventions
+## Specs
 
-- Interface definitions: `<concept>.go` (e.g., `client_id_creator.go`)
-- Implementations: `<implementation>_<concept>.go` (e.g., `uuidv7_client_id_creator.go`)
-- Tests: `<source_file>_test.go`
+Behaviour is specified in `openspec/specs/<capability>/spec.md`. Propose
+behaviour changes with the `openspec-propose` skill, and archive a change once
+it has merged.
 
-## Key Dependencies
+## Releases
 
-| Package | Purpose |
-|---------|---------|
-| `github.com/spf13/cobra` | CLI command framework |
-| `github.com/spf13/viper` | Configuration management |
-| `github.com/lestrrat-go/jwx/v2` | JWK creation and manipulation |
-| `github.com/google/uuid` | UUID generation |
-| `github.com/lithammer/shortuuid/v4` | Short UUID generation |
+Push a tag from `main`: `git tag v1.4.0 && git push origin v1.4.0`. The release
+workflow refuses stable tags that are not on `main`, then GoReleaser publishes
+the archives and `checksums.txt`. A suffixed tag such as `v1.5.0-rc.1` can come
+from any branch and becomes a GitHub pre-release.
 
-## Notes for AI Agents
-
-1. **When modifying CLI commands**: Update both the command file and `constants.go` if adding new flags
-2. **When adding implementations**: Follow the existing interface pattern and add corresponding factory logic in `di.go`
-3. **When writing tests**: Use table-driven tests where appropriate, following existing test patterns
-4. **Documentation**: The `docs/` folder is auto-generated - don't edit manually; run `create-docs.sh` instead
-5. **Internal packages**: Respect Go's `internal/` package convention - these are not public API
+The `Version`, `Commit` and `Date` variables in each `cmd/*/main.go` are set
+through `-ldflags`. Their names are case-sensitive and must match the `Makefile`
+and `.goreleaser.yaml`.

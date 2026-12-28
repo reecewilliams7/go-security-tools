@@ -3,6 +3,7 @@ package jwk
 import (
 	"crypto/rand"
 	"crypto/rsa"
+	"fmt"
 
 	"github.com/lestrrat-go/jwx/v2/jwk"
 
@@ -24,21 +25,21 @@ func NewRSAJSONWebKeyCreator(bits int) *RSAJSONWebKeyCreator {
 func (c *RSAJSONWebKeyCreator) Create() (*internaljwk.JWKOutput, error) {
 	rsaKey, err := rsa.GenerateKey(rand.Reader, c.bits)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("generating RSA key: %w", err)
 	}
 
 	key, err := jwk.FromRaw(rsaKey)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("building JWK: %w", err)
 	}
 
 	if err := jwk.AssignKeyID(key); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("assigning key ID: %w", err)
 	}
 
 	jo, err := internaljwk.NewJWKOutput(key)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("formatting JWK: %w", err)
 	}
 
 	return jo, nil

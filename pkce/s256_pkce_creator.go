@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"fmt"
 )
 
 // verifierBytes is the number of random bytes used to generate the code verifier.
@@ -22,7 +23,7 @@ func NewS256Creator() *S256Creator {
 func (c *S256Creator) Create() (*PKCEPair, error) {
 	raw := make([]byte, verifierBytes)
 	if _, err := rand.Read(raw); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("reading random bytes: %w", err)
 	}
 
 	verifier := base64.RawURLEncoding.EncodeToString(raw)

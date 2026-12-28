@@ -67,15 +67,15 @@ func buildJWKWriter(outputPath string, outputFile string, outputBase64 bool, out
 	writeToFile := false
 
 	if len(outputPath) > 0 {
-		if _, err := os.Stat(outputPath); os.IsNotExist(err) {
-			return nil, err
+		if _, err := os.Stat(outputPath); err != nil {
+			return nil, fmt.Errorf("checking output path: %w", err)
 		}
 		fmt.Printf("Output path specified so will write JWK files to following location: %s\n", outputPath)
 		writeToFile = true
 	}
 
 	if writeToFile {
-		return internaljwk.NewFileJwkOutputWriter(outputPath, outputFile, outputBase64, outputPemKeys), nil
+		return internaljwk.NewFileJwkOutputWriter(os.Stdout, outputPath, outputFile, outputBase64, outputPemKeys), nil
 	}
-	return internaljwk.NewFmtJWKOutputWriter(outputBase64, outputPemKeys), nil
+	return internaljwk.NewFmtJWKOutputWriter(os.Stdout, outputBase64, outputPemKeys), nil
 }

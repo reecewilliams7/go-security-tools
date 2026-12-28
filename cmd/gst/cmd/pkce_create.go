@@ -3,9 +3,10 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/reecewilliams7/go-security-tools/pkce"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	"github.com/reecewilliams7/go-security-tools/pkce"
 )
 
 func init() {
@@ -30,7 +31,7 @@ var createPKCECmd = &cobra.Command{
 
 			pair, err := creator.Create()
 			if err != nil {
-				return err
+				return fmt.Errorf("creating PKCE pair %d: %w", i+1, err)
 			}
 
 			fmt.Println("Code Verifier:")

@@ -1,6 +1,6 @@
 # go-security-tools
 
-![on_commit](https://github.com/reecewilliams7/go-security-tools/actions/workflows/on_commit.yml/badge.svg?branch=main)
+![CI](https://github.com/reecewilliams7/go-security-tools/actions/workflows/ci.yml/badge.svg?branch=main)
 
 A collection of security utilities for OAuth 2.0, OpenID Connect, and JWK management. The project ships three apps built from the same Go library packages.
 
@@ -103,12 +103,13 @@ Download the latest release archive for your platform from the [Releases](../../
 - `gst-tui_<OS>_<arch>.tar.gz`
 - `gst-web_<OS>_<arch>.tar.gz`
 
+`<OS>` is `Linux`, `Darwin` (macOS) or `Windows` (as `.zip`), and `<arch>` is `x64` or `arm64`.
+
 ## Building from source
 
 ```bash
-go build ./cmd/gst        # CLI
-go build ./cmd/gst-tui    # Terminal UI
-go build ./cmd/gst-web    # Web UI
+make build      # builds all three apps into bin/
+make gst-tui    # or just one
 ```
 
 Requires Go 1.25+.
@@ -116,5 +117,8 @@ Requires Go 1.25+.
 ## Testing
 
 ```bash
-go test ./...
+make test    # with the race detector
+make lint    # golangci-lint; make lint-install installs the pinned version
 ```
+
+See [AGENTS.md](AGENTS.md) for the layout, conventions and release process.

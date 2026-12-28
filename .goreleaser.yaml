@@ -1,26 +1,16 @@
-# This is an example .goreleaser.yml file with some sensible defaults.
-# Make sure to check the documentation at https://goreleaser.com
-
-# The lines below are called `modelines`. See `:help modeline`
-# Feel free to remove those if you don't want/need to use them.
-# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
-# vim: set ts=2 sw=2 tw=0 fo=cnqoj
-
 version: 2
 
-before:
-  hooks:
-    # You may remove this if you don't use go modules.
-    - go mod tidy
+project_name: go-security-tools
 
 builds:
   - id: gst
     main: ./cmd/gst
+    binary: gst
     env:
       - CGO_ENABLED=0
-    binary: gst
     goos:
       - linux
+      - darwin
       - windows
     goarch:
       - amd64
@@ -29,15 +19,20 @@ builds:
     flags:
       - -trimpath
     ldflags:
-      - "-s -w -X github.com/reecewilliams7/go-security-tools/cmd/gst/cmd.version={{.Version}}"
+      - -s -w
+      # Case-sensitive: must match the vars declared in package main.
+      - -X main.Version={{ .Version }}
+      - -X main.Commit={{ .Commit }}
+      - -X main.Date={{ .Date }}
 
   - id: gst-tui
     main: ./cmd/gst-tui
+    binary: gst-tui
     env:
       - CGO_ENABLED=0
-    binary: gst-tui
     goos:
       - linux
+      - darwin
       - windows
     goarch:
       - amd64
@@ -46,15 +41,20 @@ builds:
     flags:
       - -trimpath
     ldflags:
-      - "-s -w"
+      - -s -w
+      # Case-sensitive: must match the vars declared in package main.
+      - -X main.Version={{ .Version }}
+      - -X main.Commit={{ .Commit }}
+      - -X main.Date={{ .Date }}
 
   - id: gst-web
     main: ./cmd/gst-web
+    binary: gst-web
     env:
       - CGO_ENABLED=0
-    binary: gst-web
     goos:
       - linux
+      - darwin
       - windows
     goarch:
       - amd64
@@ -63,53 +63,58 @@ builds:
     flags:
       - -trimpath
     ldflags:
-      - "-s -w"
+      - -s -w
+      # Case-sensitive: must match the vars declared in package main.
+      - -X main.Version={{ .Version }}
+      - -X main.Commit={{ .Commit }}
+      - -X main.Date={{ .Date }}
 
-checksum:
-  name_template: gst_{{.Version}}_checksums.txt
-
+# Archive names carry no version so releases/latest/download/<name> links stay stable.
 archives:
   - id: gst
     ids: [gst]
-    formats: ["tar.gz"]
     name_template: >-
       gst_
       {{- title .Os }}_
       {{- if eq .Arch "amd64" }}x64
-      {{- else if eq .Arch "386" }}i386
       {{- else }}{{ .Arch }}{{ end }}
-      {{- if .Arm }}v{{ .Arm }}{{ end }}
     format_overrides:
       - goos: windows
-        formats: ["zip"]
+        formats: [zip]
+    files:
+      - README.md
+      - LICENSE
 
   - id: gst-tui
     ids: [gst-tui]
-    formats: ["tar.gz"]
     name_template: >-
       gst-tui_
       {{- title .Os }}_
       {{- if eq .Arch "amd64" }}x64
-      {{- else if eq .Arch "386" }}i386
       {{- else }}{{ .Arch }}{{ end }}
-      {{- if .Arm }}v{{ .Arm }}{{ end }}
     format_overrides:
       - goos: windows
-        formats: ["zip"]
+        formats: [zip]
+    files:
+      - README.md
+      - LICENSE
 
   - id: gst-web
     ids: [gst-web]
-    formats: ["tar.gz"]
     name_template: >-
       gst-web_
       {{- title .Os }}_
       {{- if eq .Arch "amd64" }}x64
-      {{- else if eq .Arch "386" }}i386
       {{- else }}{{ .Arch }}{{ end }}
-      {{- if .Arm }}v{{ .Arm }}{{ end }}
     format_overrides:
       - goos: windows
-        formats: ["zip"]
+        formats: [zip]
+    files:
+      - README.md
+      - LICENSE
+
+checksum:
+  name_template: "checksums.txt"
 
 changelog:
   sort: asc
@@ -117,11 +122,10 @@ changelog:
     exclude:
       - "^docs:"
       - "^test:"
+      - "^ci:"
+      - Merge pull request
+      - Merge branch
 
 release:
-  draft: true
-  footer: >-
-
-    ---
-
-    Released by [GoReleaser](https://github.com/goreleaser/goreleaser).
+  # Mark vX.Y.Z-<suffix> tags as GitHub pre-releases, never as "latest".
+  prerelease: auto

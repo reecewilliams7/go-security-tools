@@ -3,11 +3,13 @@ package tui
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+
 	internaljwk "github.com/reecewilliams7/go-security-tools/internal/jwk"
 	"github.com/reecewilliams7/go-security-tools/jwk"
 )
@@ -217,7 +219,7 @@ func (m jwkFormModel) submitCmd() tea.Cmd {
 		writeToFile := outputPath != ""
 		var writer internaljwk.JWKOutputWriter
 		if writeToFile {
-			writer = internaljwk.NewFileJwkOutputWriter(outputPath, outputFile, base64, pemKeys)
+			writer = internaljwk.NewFileJwkOutputWriter(io.Discard, outputPath, outputFile, base64, pemKeys)
 		}
 
 		var sb strings.Builder
@@ -233,19 +235,19 @@ func (m jwkFormModel) submitCmd() tea.Cmd {
 				if err := writer.Write(o, i); err != nil {
 					return navigateMsg{to: screenResult, result: fmt.Sprintf("Error writing JWK to file: %v", err)}
 				}
-				sb.WriteString(fmt.Sprintf("JWK %d — private key written to %s/%s-%d.jwk\n", i, outputPath, outputFile, i))
-				sb.WriteString(fmt.Sprintf("JWK %d — public  key written to %s/%s-pub-%d.jwk\n", i, outputPath, outputFile, i))
+				fmt.Fprintf(&sb, "JWK %d — private key written to %s/%s-%d.jwk\n", i, outputPath, outputFile, i)
+				fmt.Fprintf(&sb, "JWK %d — public  key written to %s/%s-pub-%d.jwk\n", i, outputPath, outputFile, i)
 				if base64 {
-					sb.WriteString(fmt.Sprintf("JWK %d — base64      written to %s/%s-base64-%d.jwk\n", i, outputPath, outputFile, i))
+					fmt.Fprintf(&sb, "JWK %d — base64      written to %s/%s-base64-%d.jwk\n", i, outputPath, outputFile, i)
 				}
 				if pemKeys {
-					sb.WriteString(fmt.Sprintf("JWK %d — PEM public  written to %s/%s-%d.pub\n", i, outputPath, outputFile, i))
-					sb.WriteString(fmt.Sprintf("JWK %d — PEM private written to %s/%s-%d.key\n", i, outputPath, outputFile, i))
+					fmt.Fprintf(&sb, "JWK %d — PEM public  written to %s/%s-%d.pub\n", i, outputPath, outputFile, i)
+					fmt.Fprintf(&sb, "JWK %d — PEM private written to %s/%s-%d.key\n", i, outputPath, outputFile, i)
 				}
 			} else {
 				sep := strings.Repeat("─", 60)
 				sb.WriteString(sep + "\n")
-				sb.WriteString(fmt.Sprintf("JWK %d  (%s)\n", i, keyType))
+				fmt.Fprintf(&sb, "JWK %d  (%s)\n", i, keyType)
 				sb.WriteString(sep + "\n\n")
 				sb.WriteString("Private Key:\n")
 				sb.WriteString(o.JWKString)
@@ -260,9 +262,9 @@ func (m jwkFormModel) submitCmd() tea.Cmd {
 					sb.WriteString("\n")
 				}
 				if pemKeys && o.PEMPrivateKey != "" {
-					sb.WriteString(fmt.Sprintf("\nPEM %s Private Key:\n", o.JWK.KeyType()))
+					fmt.Fprintf(&sb, "\nPEM %s Private Key:\n", o.JWK.KeyType())
 					sb.WriteString(o.PEMPrivateKey)
-					sb.WriteString(fmt.Sprintf("\nPEM %s Public Key:\n", o.JWK.KeyType()))
+					fmt.Fprintf(&sb, "\nPEM %s Public Key:\n", o.JWK.KeyType())
 					sb.WriteString(o.PEMPublicKey)
 				}
 			}

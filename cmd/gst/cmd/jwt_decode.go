@@ -8,9 +8,10 @@ import (
 	"strings"
 	"time"
 
-	internaljwt "github.com/reecewilliams7/go-security-tools/internal/jwt"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	internaljwt "github.com/reecewilliams7/go-security-tools/internal/jwt"
 )
 
 func init() {
@@ -32,6 +33,9 @@ var decodeJWTCmd = &cobra.Command{
 			if scanner.Scan() {
 				token = strings.TrimSpace(scanner.Text())
 			}
+			if err := scanner.Err(); err != nil {
+				return fmt.Errorf("reading JWT from stdin: %w", err)
+			}
 		}
 		if token == "" {
 			return fmt.Errorf("no JWT provided: use --token or pipe via stdin")
@@ -42,8 +46,14 @@ var decodeJWTCmd = &cobra.Command{
 			return err
 		}
 
-		headerJSON, _ := json.MarshalIndent(out.Header, "", "  ")
-		payloadJSON, _ := json.MarshalIndent(out.Payload, "", "  ")
+		headerJSON, err := json.MarshalIndent(out.Header, "", "  ")
+		if err != nil {
+			return fmt.Errorf("formatting JWT header: %w", err)
+		}
+		payloadJSON, err := json.MarshalIndent(out.Payload, "", "  ")
+		if err != nil {
+			return fmt.Errorf("formatting JWT payload: %w", err)
+		}
 
 		fmt.Println("── Header ──────────────────────────────────────────────────")
 		fmt.Println(string(headerJSON))

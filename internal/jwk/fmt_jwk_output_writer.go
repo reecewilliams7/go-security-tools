@@ -1,6 +1,10 @@
 package jwk
 
-import "fmt"
+import (
+	"bytes"
+	"fmt"
+	"io"
+)
 
 const (
 	asteriskLine = "**********************************************************"
@@ -8,51 +12,60 @@ const (
 	emptyLine    = ""
 )
 
+// FmtJWKOutputWriter writes human-readable JWK output to a stream.
 type FmtJWKOutputWriter struct {
+	out           io.Writer
 	outputBase64  bool
 	outputPemKeys bool
 }
 
-func NewFmtJWKOutputWriter(outputBase64 bool, outputPemKeys bool) *FmtJWKOutputWriter {
+// NewFmtJWKOutputWriter returns a writer that prints keys to out.
+func NewFmtJWKOutputWriter(out io.Writer, outputBase64 bool, outputPemKeys bool) *FmtJWKOutputWriter {
 	return &FmtJWKOutputWriter{
+		out:           out,
 		outputBase64:  outputBase64,
 		outputPemKeys: outputPemKeys,
 	}
 }
 
+// Write prints key number i. Each JSON value stays on one unbroken line.
 func (w *FmtJWKOutputWriter) Write(o *JWKOutput, i int) error {
-	fmt.Println(asteriskLine)
-	fmt.Printf("Writing JWK %d\n", i)
-	fmt.Println(asteriskLine)
-	fmt.Println("JWK Private Key:")
-	fmt.Println(o.JWKString)
-	fmt.Println(emptyLine)
-	fmt.Println(dashLine)
-	fmt.Println(emptyLine)
-	fmt.Println("JWK Public Key:")
-	fmt.Println(o.JWKPublicString)
+	var b bytes.Buffer
+	fmt.Fprintln(&b, asteriskLine)
+	fmt.Fprintf(&b, "Writing JWK %d\n", i)
+	fmt.Fprintln(&b, asteriskLine)
+	fmt.Fprintln(&b, "JWK Private Key:")
+	fmt.Fprintln(&b, o.JWKString)
+	fmt.Fprintln(&b, emptyLine)
+	fmt.Fprintln(&b, dashLine)
+	fmt.Fprintln(&b, emptyLine)
+	fmt.Fprintln(&b, "JWK Public Key:")
+	fmt.Fprintln(&b, o.JWKPublicString)
 
 	if w.outputBase64 {
-		fmt.Println(emptyLine)
-		fmt.Println(dashLine)
-		fmt.Println(emptyLine)
-		fmt.Println("Base64 Encoded JWK Private Key:")
-		fmt.Println(o.Base64JWK)
-		fmt.Println(emptyLine)
+		fmt.Fprintln(&b, emptyLine)
+		fmt.Fprintln(&b, dashLine)
+		fmt.Fprintln(&b, emptyLine)
+		fmt.Fprintln(&b, "Base64 Encoded JWK Private Key:")
+		fmt.Fprintln(&b, o.Base64JWK)
+		fmt.Fprintln(&b, emptyLine)
 	}
 	if w.outputPemKeys {
-		fmt.Println(dashLine)
-		fmt.Println(emptyLine)
-		fmt.Printf("PEM Encoded %s Private Key:\n", o.JWK.KeyType())
-		fmt.Println(o.PEMPrivateKey)
-		fmt.Println(emptyLine)
-		fmt.Println(dashLine)
-		fmt.Println(emptyLine)
-		fmt.Printf("PEM Encoded %s Public Key:\n", o.JWK.KeyType())
-		fmt.Println(o.PEMPublicKey)
-		fmt.Println(emptyLine)
+		fmt.Fprintln(&b, dashLine)
+		fmt.Fprintln(&b, emptyLine)
+		fmt.Fprintf(&b, "PEM Encoded %s Private Key:\n", o.JWK.KeyType())
+		fmt.Fprintln(&b, o.PEMPrivateKey)
+		fmt.Fprintln(&b, emptyLine)
+		fmt.Fprintln(&b, dashLine)
+		fmt.Fprintln(&b, emptyLine)
+		fmt.Fprintf(&b, "PEM Encoded %s Public Key:\n", o.JWK.KeyType())
+		fmt.Fprintln(&b, o.PEMPublicKey)
+		fmt.Fprintln(&b, emptyLine)
 	}
-	fmt.Println(asteriskLine)
+	fmt.Fprintln(&b, asteriskLine)
 
+	if _, err := w.out.Write(b.Bytes()); err != nil {
+		return fmt.Errorf("printing JWK: %w", err)
+	}
 	return nil
 }

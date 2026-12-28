@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-main:
+    name: Verify tag is on main
+    # Pre-release tags (e.g. v0.2.0-pre) are exempt from the main-branch check.
+    if: "!contains(github.ref_name, '-')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check tag commit is reachable from main
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "${{ github.sha }}" origin/main; then
+            echo "Tag is not on the main branch. Aborting."
+            exit 1
+          fi
+
+  release:
+    name: GoReleaser
+    needs: verify-main
+    # Run when verify-main succeeded (stable tag) or was skipped (pre-release tag).
+    if: always() && (needs.verify-main.result == 'success' || needs.verify-main.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create GitHub releases and upload assets
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v7.3.0
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

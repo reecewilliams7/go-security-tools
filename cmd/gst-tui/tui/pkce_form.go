@@ -7,6 +7,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/reecewilliams7/go-security-tools/pkce"
 )
 
@@ -114,11 +115,11 @@ func (m pkceFormModel) submitCmd() tea.Cmd {
 				return navigateMsg{to: screenResult, result: fmt.Sprintf("Error creating PKCE pair: %v", err)}
 			}
 			sb.WriteString(sep + "\n")
-			sb.WriteString(fmt.Sprintf("PKCE Pair %d\n", i))
+			fmt.Fprintf(&sb, "PKCE Pair %d\n", i)
 			sb.WriteString(sep + "\n")
-			sb.WriteString(fmt.Sprintf("Code Verifier:  %s\n", pair.CodeVerifier))
-			sb.WriteString(fmt.Sprintf("Code Challenge: %s\n", pair.CodeChallenge))
-			sb.WriteString(fmt.Sprintf("Method:         %s\n\n", pair.Method))
+			fmt.Fprintf(&sb, "Code Verifier:  %s\n", pair.CodeVerifier)
+			fmt.Fprintf(&sb, "Code Challenge: %s\n", pair.CodeChallenge)
+			fmt.Fprintf(&sb, "Method:         %s\n\n", pair.Method)
 		}
 		return navigateMsg{to: screenResult, result: sb.String()}
 	}

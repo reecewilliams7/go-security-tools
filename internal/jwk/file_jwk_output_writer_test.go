@@ -3,6 +3,7 @@ package jwk
 import (
 	"crypto/rand"
 	"crypto/rsa"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -37,7 +38,7 @@ func createTestJWKOutput(t *testing.T) *JWKOutput {
 }
 
 func TestNewFileJwkOutputWriter(t *testing.T) {
-	writer := NewFileJwkOutputWriter("/tmp", "test", false, false)
+	writer := NewFileJwkOutputWriter(io.Discard, "/tmp", "test", false, false)
 	if writer == nil {
 		t.Fatal("expected non-nil FileJwkOutputWriter")
 	}
@@ -45,7 +46,7 @@ func TestNewFileJwkOutputWriter(t *testing.T) {
 
 func TestFileJwkOutputWriter_Write_Basic(t *testing.T) {
 	tempDir := t.TempDir()
-	writer := NewFileJwkOutputWriter(tempDir, "test-jwk", false, false)
+	writer := NewFileJwkOutputWriter(io.Discard, tempDir, "test-jwk", false, false)
 	output := createTestJWKOutput(t)
 
 	err := writer.Write(output, 1)
@@ -67,7 +68,7 @@ func TestFileJwkOutputWriter_Write_Basic(t *testing.T) {
 
 func TestFileJwkOutputWriter_Write_WithBase64(t *testing.T) {
 	tempDir := t.TempDir()
-	writer := NewFileJwkOutputWriter(tempDir, "test-jwk", true, false)
+	writer := NewFileJwkOutputWriter(io.Discard, tempDir, "test-jwk", true, false)
 	output := createTestJWKOutput(t)
 
 	err := writer.Write(output, 1)
@@ -84,7 +85,7 @@ func TestFileJwkOutputWriter_Write_WithBase64(t *testing.T) {
 
 func TestFileJwkOutputWriter_Write_WithPemKeys(t *testing.T) {
 	tempDir := t.TempDir()
-	writer := NewFileJwkOutputWriter(tempDir, "test-jwk", false, true)
+	writer := NewFileJwkOutputWriter(io.Discard, tempDir, "test-jwk", false, true)
 	output := createTestJWKOutput(t)
 
 	err := writer.Write(output, 1)
@@ -106,7 +107,7 @@ func TestFileJwkOutputWriter_Write_WithPemKeys(t *testing.T) {
 
 func TestFileJwkOutputWriter_Write_MultipleIterations(t *testing.T) {
 	tempDir := t.TempDir()
-	writer := NewFileJwkOutputWriter(tempDir, "test-jwk", false, false)
+	writer := NewFileJwkOutputWriter(io.Discard, tempDir, "test-jwk", false, false)
 
 	for i := 1; i <= 3; i++ {
 		output := createTestJWKOutput(t)

@@ -65,8 +65,8 @@ func TestCreateClientCredentials_ClientIDError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if err != expectedErr {
-		t.Errorf("expected error %v, got %v", expectedErr, err)
+	if !errors.Is(err, expectedErr) {
+		t.Errorf("CreateClientCredentials() err = %v, want it to wrap %v", err, expectedErr)
 	}
 	if cc != nil {
 		t.Errorf("expected nil ClientCredentials, got %v", cc)
@@ -83,8 +83,8 @@ func TestCreateClientCredentials_ClientSecretError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}
-	if err != expectedErr {
-		t.Errorf("expected error %v, got %v", expectedErr, err)
+	if !errors.Is(err, expectedErr) {
+		t.Errorf("CreateClientCredentials() err = %v, want it to wrap %v", err, expectedErr)
 	}
 	if cc != nil {
 		t.Errorf("expected nil ClientCredentials, got %v", cc)

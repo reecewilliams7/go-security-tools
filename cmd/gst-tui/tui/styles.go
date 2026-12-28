@@ -25,9 +25,6 @@ var (
 	unfocusedLabelStyle = lipgloss.NewStyle().
 				Foreground(lipgloss.Color("#6B7280"))
 
-	errorStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#EF4444"))
-
 	helpStyle = lipgloss.NewStyle().
 			Foreground(lipgloss.Color("#4B5563"))
 )

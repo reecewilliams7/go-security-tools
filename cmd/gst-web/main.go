@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -55,8 +56,13 @@ func run(ctx context.Context, logger *slog.Logger) error {
 		WriteTimeout: 2 * time.Minute,
 	}
 
+	// Bind before reporting ready, so a port conflict is the only thing logged.
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return fmt.Errorf("listening on %s: %w", addr, err)
+	}
 	serveErr := make(chan error, 1)
-	go func() { serveErr <- srv.ListenAndServe() }()
+	go func() { serveErr <- srv.Serve(ln) }()
 	logger.Info("gst-web ready", "url", "http://localhost"+addr, "version", Version, "commit", Commit, "built", Date)
 
 	select {

@@ -36,16 +36,16 @@ func (c *HMACJWKCreator) Create() (*internaljwk.JWKOutput, error) {
 
 	keyBytes := make([]byte, keySize)
 	if _, err := rand.Read(keyBytes); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("generating HMAC key: %w", err)
 	}
 
 	key, err := jwk.FromRaw(keyBytes)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("building JWK: %w", err)
 	}
 
 	if err := jwk.AssignKeyID(key); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("assigning key ID: %w", err)
 	}
 
 	return internaljwk.NewJWKOutput(key)

@@ -26,7 +26,7 @@ func NewNanoidClientIDCreator() *NanoidClientIDCreator {
 func (c *NanoidClientIDCreator) Create() (string, error) {
 	b := make([]byte, nanoidSize)
 	if _, err := rand.Read(b); err != nil {
-		return "", fmt.Errorf("failed to generate nanoid: %w", err)
+		return "", fmt.Errorf("generating nanoid: %w", err)
 	}
 
 	result := make([]byte, nanoidSize)

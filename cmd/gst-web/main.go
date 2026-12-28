@@ -1,55 +1,78 @@
 package main
 
 import (
-	"embed"
-	"html/template"
-	"log"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/reecewilliams7/go-security-tools/internal/web"
 )
 
-//go:embed templates/*.html
-var templateFS embed.FS
+// Set at build time via -ldflags "-X main.Version=… -X main.Commit=… -X main.Date=…".
+// The -X paths are case-sensitive; keep the Makefile and .goreleaser.yaml in sync.
+var (
+	Version = "dev"
+	Commit  = "none"
+	Date    = "unknown"
+)
 
-type server struct {
-	templates map[string]*template.Template
-}
-
-func newServer() *server {
-	funcs := template.FuncMap{
-		"add": func(a, b int) int { return a + b },
-	}
-
-	parse := func(pages ...string) *template.Template {
-		files := append([]string{"templates/base.html"}, pages...)
-		return template.Must(template.New("").Funcs(funcs).ParseFS(templateFS, files...))
-	}
-
-	return &server{
-		templates: map[string]*template.Template{
-			"index": parse("templates/index.html"),
-			"jwk":   parse("templates/jwk.html"),
-			"cc":    parse("templates/cc.html"),
-			"pkce":  parse("templates/pkce.html"),
-			"jwt":   parse("templates/jwt.html"),
-		},
-	}
-}
+const (
+	addr            = ":8080"
+	shutdownTimeout = 10 * time.Second
+)
 
 func main() {
-	srv := newServer()
+	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	err := run(ctx, logger)
+	stop()
+	if err != nil {
+		logger.Error("gst-web stopped", "error", err)
+		os.Exit(1)
+	}
+}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", srv.handleIndex)
-	mux.HandleFunc("GET /jwk", srv.handleJWKGet)
-	mux.HandleFunc("POST /jwk", srv.handleJWKPost)
-	mux.HandleFunc("GET /client-credentials", srv.handleCCGet)
-	mux.HandleFunc("POST /client-credentials", srv.handleCCPost)
-	mux.HandleFunc("GET /pkce", srv.handlePKCEGet)
-	mux.HandleFunc("POST /pkce", srv.handlePKCEPost)
-	mux.HandleFunc("GET /jwt", srv.handleJWTGet)
-	mux.HandleFunc("POST /jwt", srv.handleJWTPost)
+// run serves the web UI until ctx is cancelled, then shuts down gracefully.
+func run(ctx context.Context, logger *slog.Logger) error {
+	ui, err := web.New(logger)
+	if err != nil {
+		return fmt.Errorf("building web UI: %w", err)
+	}
 
-	addr := ":8080"
-	log.Printf("Starting GST Web UI on http://localhost%s\n", addr)
-	log.Fatal(http.ListenAndServe(addr, mux))
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           ui.Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		// Nothing streams, but ten RSA-4096 keys in one request can be slow.
+		WriteTimeout: 2 * time.Minute,
+	}
+
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- srv.ListenAndServe() }()
+	logger.Info("gst-web ready", "url", "http://localhost"+addr, "version", Version, "commit", Commit, "built", Date)
+
+	select {
+	case err := <-serveErr:
+		return fmt.Errorf("serving on %s: %w", addr, err)
+	case <-ctx.Done():
+	}
+
+	logger.Info("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("shutting down: %w", err)
+	}
+	if err := <-serveErr; !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("serving on %s: %w", addr, err)
+	}
+	return nil
 }

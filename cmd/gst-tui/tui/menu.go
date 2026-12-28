@@ -8,9 +8,10 @@ import (
 )
 
 type menuModel struct {
-	cursor int
-	width  int
-	height int
+	version string
+	cursor  int
+	width   int
+	height  int
 }
 
 var menuItems = []struct {
@@ -24,7 +25,7 @@ var menuItems = []struct {
 	{"Quit", "Exit the application"},
 }
 
-func newMenuModel() menuModel { return menuModel{} }
+func newMenuModel(version string) menuModel { return menuModel{version: version} }
 
 func (m menuModel) update(msg tea.Msg) (menuModel, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -61,7 +62,7 @@ func (m menuModel) update(msg tea.Msg) (menuModel, tea.Cmd) {
 func (m menuModel) view() string {
 	var sb strings.Builder
 
-	sb.WriteString(titleStyle.Render("gst-tui"))
+	sb.WriteString(titleStyle.Render("gst-tui " + m.version))
 	sb.WriteString("\n")
 	sb.WriteString(subtitleStyle.Render("Go Security Tools  —  OAuth 2.0 · OpenID Connect · JWK management"))
 	sb.WriteString("\n\n")

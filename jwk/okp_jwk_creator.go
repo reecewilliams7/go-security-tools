@@ -31,13 +31,13 @@ func (c *OKPJWKCreator) Create() (*internaljwk.JWKOutput, error) {
 	case "Ed25519":
 		_, privKey, err := ed25519.GenerateKey(rand.Reader)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("generating Ed25519 key: %w", err)
 		}
 		rawKey = privKey
 	case "X25519":
 		_, privKey, err := x25519.GenerateKey(rand.Reader)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("generating X25519 key: %w", err)
 		}
 		rawKey = privKey
 	default:
@@ -46,11 +46,11 @@ func (c *OKPJWKCreator) Create() (*internaljwk.JWKOutput, error) {
 
 	key, err := jwk.FromRaw(rawKey)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("building JWK: %w", err)
 	}
 
 	if err := jwk.AssignKeyID(key); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("assigning key ID: %w", err)
 	}
 
 	return internaljwk.NewJWKOutput(key)

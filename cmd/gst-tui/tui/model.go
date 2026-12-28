@@ -27,22 +27,25 @@ func navigate(to screen) tea.Cmd {
 
 // Model is the root TUI model that owns all screen sub-models.
 type Model struct {
-	screen screen
-	menu   menuModel
-	jwk    jwkFormModel
-	cc     ccFormModel
-	pkce   pkceFormModel
-	jwt    jwtFormModel
-	result resultModel
-	width  int
-	height int
+	version string
+	screen  screen
+	menu    menuModel
+	jwk     jwkFormModel
+	cc      ccFormModel
+	pkce    pkceFormModel
+	jwt     jwtFormModel
+	result  resultModel
+	width   int
+	height  int
 }
 
-// NewModel returns the initial root model showing the main menu.
-func NewModel() Model {
+// NewModel returns the initial root model showing the main menu. version is shown
+// next to the title.
+func NewModel(version string) Model {
 	return Model{
-		screen: screenMenu,
-		menu:   newMenuModel(),
+		version: version,
+		screen:  screenMenu,
+		menu:    newMenuModel(version),
 	}
 }
 
@@ -140,7 +143,7 @@ func (m Model) handleNavigate(nav navigateMsg) (Model, tea.Cmd) {
 		m.jwt.width, m.jwt.height = m.width, m.height
 		return m, m.jwt.init()
 	case screenMenu:
-		m.menu = newMenuModel()
+		m.menu = newMenuModel(m.version)
 		m.menu.width, m.menu.height = m.width, m.height
 		return m, nil
 	case screenResult:

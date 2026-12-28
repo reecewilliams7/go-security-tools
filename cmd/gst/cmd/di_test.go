@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"os"
 	"testing"
 )
@@ -174,7 +175,7 @@ func TestBuildJWKWriter_NonExistentPath(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for non-existent path")
 	}
-	if !os.IsNotExist(err) {
-		t.Errorf("expected os.IsNotExist error, got %v", err)
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("expected os.ErrNotExist, got %v", err)
 	}
 }

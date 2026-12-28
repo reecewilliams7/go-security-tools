@@ -7,6 +7,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+
 	internaljwt "github.com/reecewilliams7/go-security-tools/internal/jwt"
 )
 
@@ -125,7 +126,7 @@ func (m jwtFormModel) submitCmd() tea.Cmd {
 		} else if decoded.ExpiresAt == nil {
 			sb.WriteString("Status: No expiry claim (exp)")
 		} else {
-			sb.WriteString(fmt.Sprintf("Status: Valid — expires at %s", decoded.ExpiresAt.UTC().Format("2006-01-02 15:04:05 UTC")))
+			fmt.Fprintf(&sb, "Status: Valid — expires at %s", decoded.ExpiresAt.UTC().Format("2006-01-02 15:04:05 UTC"))
 		}
 		sb.WriteString("\n")
 		return navigateMsg{to: screenResult, result: sb.String()}

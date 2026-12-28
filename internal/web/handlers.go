@@ -1,4 +1,4 @@
-package main
+package web
 
 import (
 	"encoding/json"
@@ -32,8 +32,8 @@ const (
 
 	secretTypeCryptoRand = "crypto-rand"
 
-	maxJWKCount = 10
-	maxCCCount  = 20
+	maxJWKCount  = 10
+	maxCCCount   = 20
 	maxPKCECount = 20
 )
 
@@ -111,23 +111,11 @@ type JWTPageData struct {
 	Submitted   bool
 }
 
-func (s *server) render(w http.ResponseWriter, name string, data any) {
-	tmpl, ok := s.templates[name]
-	if !ok {
-		http.Error(w, "template not found", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := tmpl.ExecuteTemplate(w, "base", data); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-func (s *server) handleIndex(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleIndex(w http.ResponseWriter, _ *http.Request) {
 	s.render(w, "index", map[string]string{"Title": "Home"})
 }
 
-func (s *server) handleJWKGet(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleJWKGet(w http.ResponseWriter, _ *http.Request) {
 	s.render(w, "jwk", JWKPageData{
 		Title:    "Create JWK",
 		KeyTypes: jwkKeyTypes,
@@ -136,7 +124,7 @@ func (s *server) handleJWKGet(w http.ResponseWriter, _ *http.Request) {
 	})
 }
 
-func (s *server) handleJWKPost(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleJWKPost(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
@@ -187,22 +175,18 @@ func (s *server) handleJWKPost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if outputJWKS {
-		var rawKeys []json.RawMessage
-		for _, o := range data.Results {
-			if o.JWKPublicString != "" {
-				rawKeys = append(rawKeys, json.RawMessage(o.JWKPublicString))
-			} else if o.JWKString != "" {
-				rawKeys = append(rawKeys, json.RawMessage(o.JWKString))
-			}
+		jwksBytes, err := internaljwk.MarshalJWKS(data.Results)
+		if err != nil {
+			s.serverError(w, fmt.Errorf("building JWKS: %w", err))
+			return
 		}
-		jwksBytes, _ := json.MarshalIndent(map[string]any{"keys": rawKeys}, "", "  ")
 		data.JWKSString = string(jwksBytes)
 	}
 
 	s.render(w, "jwk", data)
 }
 
-func (s *server) handleCCGet(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleCCGet(w http.ResponseWriter, _ *http.Request) {
 	s.render(w, "cc", CCPageData{
 		Title:           "Create Client Credentials",
 		ClientIDTypes:   ccClientIDTypes,
@@ -216,7 +200,7 @@ func (s *server) handleCCGet(w http.ResponseWriter, _ *http.Request) {
 	})
 }
 
-func (s *server) handleCCPost(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleCCPost(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
@@ -335,14 +319,14 @@ func buildCCCreator(clientIDType, secretType string, secretLength int, secretEnc
 	return clientcredentials.NewClientCredentialsCreator(idCreator, secretCreator), nil
 }
 
-func (s *server) handlePKCEGet(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handlePKCEGet(w http.ResponseWriter, _ *http.Request) {
 	s.render(w, "pkce", PKCEPageData{
 		Title: "Create PKCE",
 		Count: 1,
 	})
 }
 
-func (s *server) handlePKCEPost(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handlePKCEPost(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
@@ -367,11 +351,11 @@ func (s *server) handlePKCEPost(w http.ResponseWriter, r *http.Request) {
 	s.render(w, "pkce", data)
 }
 
-func (s *server) handleJWTGet(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleJWTGet(w http.ResponseWriter, _ *http.Request) {
 	s.render(w, "jwt", JWTPageData{Title: "Decode JWT"})
 }
 
-func (s *server) handleJWTPost(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleJWTPost(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
@@ -393,8 +377,16 @@ func (s *server) handleJWTPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	headerJSON, _ := json.MarshalIndent(decoded.Header, "", "  ")
-	payloadJSON, _ := json.MarshalIndent(decoded.Payload, "", "  ")
+	headerJSON, err := json.MarshalIndent(decoded.Header, "", "  ")
+	if err != nil {
+		s.serverError(w, fmt.Errorf("formatting JWT header: %w", err))
+		return
+	}
+	payloadJSON, err := json.MarshalIndent(decoded.Payload, "", "  ")
+	if err != nil {
+		s.serverError(w, fmt.Errorf("formatting JWT payload: %w", err))
+		return
+	}
 	data.HeaderJSON = string(headerJSON)
 	data.PayloadJSON = string(payloadJSON)
 	data.IsExpired = decoded.IsExpired

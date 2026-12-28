@@ -7,6 +7,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/reecewilliams7/go-security-tools/clientcredentials"
 )
 
@@ -23,9 +24,9 @@ const (
 )
 
 var (
-	idTypeOptions     = []string{"uuidv7", "short-uuid", "nanoid"}
-	secretOptions     = []string{"crypto-rand"}
-	encodingOptions   = []string{"base64", "base64url", "hex"}
+	idTypeOptions   = []string{"uuidv7", "short-uuid", "nanoid"}
+	secretOptions   = []string{"crypto-rand"}
+	encodingOptions = []string{"base64", "base64url", "hex"}
 )
 
 type ccFormModel struct {
@@ -140,15 +141,13 @@ func (m ccFormModel) moveFocus(delta int) ccFormModel {
 	}
 	m.focused = ccField(next)
 
-	if m.focused == ccFieldCount {
+	m.countInput.Blur()
+	m.secretLengthInput.Blur()
+	switch m.focused {
+	case ccFieldCount:
 		m.countInput.Focus()
-		m.secretLengthInput.Blur()
-	} else if m.focused == ccFieldSecretLength {
+	case ccFieldSecretLength:
 		m.secretLengthInput.Focus()
-		m.countInput.Blur()
-	} else {
-		m.countInput.Blur()
-		m.secretLengthInput.Blur()
 	}
 	return m
 }
@@ -211,10 +210,10 @@ func (m ccFormModel) submitCmd() tea.Cmd {
 				return navigateMsg{to: screenResult, result: fmt.Sprintf("Error creating credentials: %v", err)}
 			}
 			sb.WriteString(sep + "\n")
-			sb.WriteString(fmt.Sprintf("Credentials %d\n", i))
+			fmt.Fprintf(&sb, "Credentials %d\n", i)
 			sb.WriteString(sep + "\n")
-			sb.WriteString(fmt.Sprintf("Client ID:     %s\n", cc.ClientID()))
-			sb.WriteString(fmt.Sprintf("Client Secret: %s\n\n", cc.ClientSecret()))
+			fmt.Fprintf(&sb, "Client ID:     %s\n", cc.ClientID())
+			fmt.Fprintf(&sb, "Client Secret: %s\n\n", cc.ClientSecret())
 		}
 		return navigateMsg{to: screenResult, result: sb.String()}
 	}

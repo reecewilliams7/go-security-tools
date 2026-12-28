@@ -1,12 +1,10 @@
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 
-	"github.com/lestrrat-go/jwx/v2/jwk"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
@@ -75,25 +73,25 @@ var createJwkCmd = &cobra.Command{
 		for i := 1; i <= count; i++ {
 			o, err := jwkc.Create()
 			if err != nil {
-				return err
+				return fmt.Errorf("creating JWK %d: %w", i, err)
 			}
 			fmt.Println("New JWK created successfully. Will now write to output.")
 
 			if err := jwkWriter.Write(o, i); err != nil {
-				return err
+				return fmt.Errorf("writing JWK %d: %w", i, err)
 			}
 			outputs = append(outputs, o)
 		}
 
 		if outputJWKS {
-			jwksJSON, err := buildJWKSJSON(outputs)
+			jwksJSON, err := internaljwk.MarshalJWKS(outputs)
 			if err != nil {
-				return fmt.Errorf("failed to build JWKS: %w", err)
+				return fmt.Errorf("building JWKS: %w", err)
 			}
 			if len(outputPath) > 0 {
 				dest := filepath.Join(outputPath, outputFile+".jwks")
 				if err := os.WriteFile(dest, jwksJSON, 0644); err != nil {
-					return fmt.Errorf("failed to write JWKS file: %w", err)
+					return fmt.Errorf("writing JWKS file: %w", err)
 				}
 				fmt.Printf("JWKS written to: %s\n", dest)
 			} else {
@@ -104,22 +102,3 @@ var createJwkCmd = &cobra.Command{
 		return nil
 	},
 }
-
-// buildJWKSJSON constructs a JSON Web Key Set from a slice of JWKOutput.
-// For asymmetric keys the public key is included; for symmetric keys the full key is used.
-func buildJWKSJSON(outputs []*internaljwk.JWKOutput) ([]byte, error) {
-	set := jwk.NewSet()
-	for _, o := range outputs {
-		if o.JWKPublic != nil {
-			if err := set.AddKey(o.JWKPublic); err != nil {
-				return nil, err
-			}
-		} else if o.JWK != nil {
-			if err := set.AddKey(o.JWK); err != nil {
-				return nil, err
-			}
-		}
-	}
-	return json.MarshalIndent(set, "", "  ")
-}
-

@@ -13,11 +13,11 @@ const (
 	KeyTypeFlag       = "kty"
 
 	// JWK Algorithm Types
-	JwkAlgorithmRsa2048   = "RSA-2048"
-	JwkAlgorithmRsa4096   = "RSA-4096"
-	JwkAlgorithmEcdsaP256 = "ECDSA-P256"
-	JwkAlgorithmEcdsaP384 = "ECDSA-P384"
-	JwkAlgorithmEcdsaP521 = "ECDSA-P521"
+	JwkAlgorithmRsa2048    = "RSA-2048"
+	JwkAlgorithmRsa4096    = "RSA-4096"
+	JwkAlgorithmEcdsaP256  = "ECDSA-P256"
+	JwkAlgorithmEcdsaP384  = "ECDSA-P384"
+	JwkAlgorithmEcdsaP521  = "ECDSA-P521"
 	JwkAlgorithmOkpEd25519 = "OKP-Ed25519"
 	JwkAlgorithmOkpX25519  = "OKP-X25519"
 	JwkAlgorithmHs256      = "HS256"
@@ -27,15 +27,15 @@ const (
 	OutputFileDefault = "create-jwk"
 
 	// Client Credentials
-	ClientIdTypeFlag      = "client-id-type"
-	ClientSecretTypeFlag  = "client-secret-type"
-	SecretLengthFlag      = "secret-length"
-	SecretEncodingFlag    = "secret-encoding"
+	ClientIdTypeFlag     = "client-id-type"
+	ClientSecretTypeFlag = "client-secret-type"
+	SecretLengthFlag     = "secret-length"
+	SecretEncodingFlag   = "secret-encoding"
 
 	// Client ID Types
-	ClientIdTypeUUIDv7  = "uuidv7"
-	ClientIdTypeShort   = "short-uuid"
-	ClientIdTypeNanoid  = "nanoid"
+	ClientIdTypeUUIDv7 = "uuidv7"
+	ClientIdTypeShort  = "short-uuid"
+	ClientIdTypeNanoid = "nanoid"
 
 	// Client Secret Types
 	ClientSecretTypeCryptoRand = "crypto-rand"

@@ -1,5 +1,7 @@
 package clientcredentials
 
+import "fmt"
+
 // ClientCredentialsCreator creates client credentials using the provided
 // client ID and client secret creators.
 type ClientCredentialsCreator struct {
@@ -19,11 +21,11 @@ func NewClientCredentialsCreator(clientIDCreator ClientIDCreator, clientSecretCr
 func (ccc *ClientCredentialsCreator) CreateClientCredentials() (*ClientCredentials, error) {
 	clientID, err := ccc.clientIDCreator.Create()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("creating client ID: %w", err)
 	}
 	clientSecret, err := ccc.clientSecretCreator.Create()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("creating client secret: %w", err)
 	}
 
 	return NewClientCredentials(clientID, clientSecret), nil

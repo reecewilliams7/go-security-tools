@@ -1,6 +1,10 @@
 package clientcredentials
 
-import "github.com/google/uuid"
+import (
+	"fmt"
+
+	"github.com/google/uuid"
+)
 
 // UUIDv7ClientIDCreator creates client IDs using UUID v7.
 type UUIDv7ClientIDCreator struct{}
@@ -14,7 +18,7 @@ func NewUUIDv7ClientIDCreator() *UUIDv7ClientIDCreator {
 func (c *UUIDv7ClientIDCreator) Create() (string, error) {
 	uuidV7, err := uuid.NewV7()
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("generating UUIDv7: %w", err)
 	}
 	return uuidV7.String(), nil
 }

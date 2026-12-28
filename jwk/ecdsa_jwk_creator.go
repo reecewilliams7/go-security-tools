@@ -4,6 +4,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"fmt"
 
 	"github.com/lestrrat-go/jwx/v2/jwk"
 
@@ -38,21 +39,21 @@ func (c *ECDSAJWKCreator) Create() (*internaljwk.JWKOutput, error) {
 
 	ecdsaKey, err := ecdsa.GenerateKey(curve, rand.Reader)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("generating ECDSA key: %w", err)
 	}
 
 	key, err := jwk.FromRaw(ecdsaKey)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("building JWK: %w", err)
 	}
 
 	if err := jwk.AssignKeyID(key); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("assigning key ID: %w", err)
 	}
 
 	jo, err := internaljwk.NewJWKOutput(key)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("formatting JWK: %w", err)
 	}
 
 	return jo, nil

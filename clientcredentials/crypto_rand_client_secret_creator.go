@@ -3,6 +3,7 @@ package clientcredentials
 import (
 	"encoding/base64"
 	"encoding/hex"
+	"fmt"
 	"math/rand"
 )
 
@@ -72,7 +73,7 @@ func (c *CryptoRandClientSecretCreator) Create() (string, error) {
 	rnd := rand.New(c.src)
 	buff := make([]byte, c.length)
 	if _, err := rnd.Read(buff); err != nil {
-		return "", err
+		return "", fmt.Errorf("reading random bytes: %w", err)
 	}
 
 	switch c.encoding {

@@ -3,7 +3,6 @@ package tui
 import (
 	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -23,8 +22,6 @@ type pkceFormModel struct {
 	focused    pkceField
 	countInput textinput.Model
 	generating bool
-	width      int
-	height     int
 }
 
 func newPKCEFormModel() pkceFormModel {
@@ -39,8 +36,6 @@ func newPKCEFormModel() pkceFormModel {
 		countInput: count,
 	}
 }
-
-func (m pkceFormModel) init() tea.Cmd { return nil }
 
 func (m pkceFormModel) update(msg tea.Msg) (pkceFormModel, tea.Cmd) {
 	if m.generating {
@@ -107,57 +102,23 @@ func (m pkceFormModel) submitCmd() tea.Cmd {
 
 	return func() tea.Msg {
 		creator := pkce.NewS256Creator()
-		sep := strings.Repeat("─", 60)
-		var sb strings.Builder
+		r := result{title: "PKCE pairs", status: "Method: S256"}
 		for i := 1; i <= count; i++ {
 			pair, err := creator.Create()
 			if err != nil {
-				return navigateMsg{to: screenResult, result: fmt.Sprintf("Error creating PKCE pair: %v", err)}
+				return showError("Creating PKCE pair", err)
 			}
-			sb.WriteString(sep + "\n")
-			fmt.Fprintf(&sb, "PKCE Pair %d\n", i)
-			sb.WriteString(sep + "\n")
-			fmt.Fprintf(&sb, "Code Verifier:  %s\n", pair.CodeVerifier)
-			fmt.Fprintf(&sb, "Code Challenge: %s\n", pair.CodeChallenge)
-			fmt.Fprintf(&sb, "Method:         %s\n\n", pair.Method)
+			r.sections = append(r.sections,
+				section{title: fmt.Sprintf("Pair %d · Code verifier", i), body: pair.CodeVerifier},
+				section{title: fmt.Sprintf("Pair %d · Code challenge", i), body: pair.CodeChallenge},
+			)
 		}
-		return navigateMsg{to: screenResult, result: sb.String()}
+		return showResult(r)
 	}
 }
 
-func (m pkceFormModel) view() string {
-	var sb strings.Builder
-
-	sb.WriteString(titleStyle.Render("Create PKCE"))
-	sb.WriteString("\n\n")
-
-	if m.generating {
-		sb.WriteString(selectedStyle.Render("Generating PKCE pairs, please wait…"))
-		sb.WriteString("\n")
-		return sb.String()
-	}
-
-	sb.WriteString(m.renderField(pkceFieldCount, "Count", m.countInput.View()))
-	sb.WriteString("\n")
-
-	if m.focused == pkceFieldSubmit {
-		sb.WriteString(selectedStyle.Render("▶  [ Generate ]"))
-	} else {
-		sb.WriteString(normalStyle.Render("   [ Generate ]"))
-	}
-	sb.WriteString("\n")
-
-	sb.WriteString(helpStyle.Render("\ntab/↓ next  shift+tab/↑ prev  enter confirm  esc back"))
-	return sb.String()
-}
-
-func (m pkceFormModel) renderField(f pkceField, label, value string) string {
-	focused := m.focused == f
-	var lbl string
-	if focused {
-		lbl = selectedStyle.Render(fmt.Sprintf("▶  %-20s", label))
-	} else {
-		lbl = normalStyle.Render(fmt.Sprintf("   %-20s", label))
-	}
-	return lbl + "  " + value + "\n"
+func (m pkceFormModel) page(width int) page {
+	body := renderInput(m.focused == pkceFieldCount, "Count", m.countInput, width) +
+		renderButton(m.focused == pkceFieldSubmit, "Generate")
+	return page{title: "Create PKCE", body: body, help: []key{{"tab/↑/↓", "move"}, {"enter", "confirm"}, {"esc", "back"}}}
 }

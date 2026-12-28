@@ -58,7 +58,7 @@ All flags can also be set via environment variables with a `GST_` prefix (e.g. `
 
 ### `gst-tui` — Terminal UI
 
-An interactive terminal UI (built with [Bubble Tea](https://github.com/charmbracelet/bubbletea)) providing all features through a guided menu-driven interface.
+An interactive terminal UI (built with [Bubble Tea](https://github.com/charmbracelet/bubbletea) and [Lip Gloss](https://github.com/charmbracelet/lipgloss)) providing all features through a guided menu-driven interface.
 
 ```
 gst-tui
@@ -69,6 +69,10 @@ Menu options:
 - **Create Client Credentials** — uuidv7 / short-uuid / nanoid IDs, configurable secret length and encoding
 - **Create PKCE** — generates S256 code verifier and challenge pairs
 - **Decode JWT** — paste a token to inspect header, payload, and expiry status
+
+On the results screen, `tab` selects a key or value, `c` copies it, and `p` prints it
+to the normal terminal. Use these rather than selecting text in the TUI with the mouse:
+long values are wrapped to fit the screen, so a mouse selection picks up extra line breaks.
 
 ### `gst-web` — Web UI
 

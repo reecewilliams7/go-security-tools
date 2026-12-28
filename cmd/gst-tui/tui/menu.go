@@ -1,17 +1,13 @@
 package tui
 
 import (
-	"fmt"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
 
 type menuModel struct {
-	version string
-	cursor  int
-	width   int
-	height  int
+	cursor int
 }
 
 var menuItems = []struct {
@@ -24,8 +20,6 @@ var menuItems = []struct {
 	{"Decode JWT", "Decode and inspect a JSON Web Token"},
 	{"Quit", "Exit the application"},
 }
-
-func newMenuModel(version string) menuModel { return menuModel{version: version} }
 
 func (m menuModel) update(msg tea.Msg) (menuModel, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -59,25 +53,21 @@ func (m menuModel) update(msg tea.Msg) (menuModel, tea.Cmd) {
 	return m, nil
 }
 
-func (m menuModel) view() string {
+func (m menuModel) page() page {
 	var sb strings.Builder
-
-	sb.WriteString(titleStyle.Render("gst-tui " + m.version))
-	sb.WriteString("\n")
-	sb.WriteString(subtitleStyle.Render("Go Security Tools  —  OAuth 2.0 · OpenID Connect · JWK management"))
-	sb.WriteString("\n\n")
-
 	for i, item := range menuItems {
 		if i == m.cursor {
-			sb.WriteString(selectedStyle.Render(fmt.Sprintf("▶  %s", item.label)))
+			sb.WriteString(focusStyle.Render("▶ " + item.label))
 			sb.WriteString("\n")
-			sb.WriteString(subtitleStyle.Render(fmt.Sprintf("   %s", item.description)))
+			sb.WriteString(mutedStyle.Render("  " + item.description))
 		} else {
-			sb.WriteString(normalStyle.Render(fmt.Sprintf("   %s", item.label)))
+			sb.WriteString(textStyle.Render("  " + item.label))
 		}
 		sb.WriteString("\n")
 	}
-
-	sb.WriteString(helpStyle.Render("\n↑/↓  navigate   enter  select   q  quit"))
-	return sb.String()
+	return page{
+		title: "What would you like to do?",
+		body:  sb.String(),
+		help:  []key{{"↑/↓", "navigate"}, {"enter", "select"}, {"q", "quit"}},
+	}
 }

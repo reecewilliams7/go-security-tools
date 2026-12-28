@@ -2,7 +2,7 @@ package tui
 
 import (
 	"encoding/json"
-	"fmt"
+	"errors"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
@@ -23,8 +23,6 @@ type jwtFormModel struct {
 	focused    jwtField
 	tokenInput textinput.Model
 	decoding   bool
-	width      int
-	height     int
 }
 
 func newJWTFormModel() jwtFormModel {
@@ -39,8 +37,6 @@ func newJWTFormModel() jwtFormModel {
 		tokenInput: token,
 	}
 }
-
-func (m jwtFormModel) init() tea.Cmd { return nil }
 
 func (m jwtFormModel) update(msg tea.Msg) (jwtFormModel, tea.Cmd) {
 	if m.decoding {
@@ -97,71 +93,44 @@ func (m jwtFormModel) submitCmd() tea.Cmd {
 
 	return func() tea.Msg {
 		if token == "" {
-			return navigateMsg{to: screenResult, result: "Error: no JWT token provided"}
+			return showError("Decoding JWT", errors.New("no token provided"))
 		}
-
 		decoded, err := internaljwt.Decode(token)
 		if err != nil {
-			return navigateMsg{to: screenResult, result: fmt.Sprintf("Error decoding JWT: %v", err)}
+			return showError("Decoding JWT", err)
+		}
+		headerJSON, err := json.MarshalIndent(decoded.Header, "", "  ")
+		if err != nil {
+			return showError("Formatting JWT header", err)
+		}
+		payloadJSON, err := json.MarshalIndent(decoded.Payload, "", "  ")
+		if err != nil {
+			return showError("Formatting JWT payload", err)
 		}
 
-		headerJSON, _ := json.MarshalIndent(decoded.Header, "", "  ")
-		payloadJSON, _ := json.MarshalIndent(decoded.Payload, "", "  ")
-
-		sep := strings.Repeat("─", 60)
-		var sb strings.Builder
-		sb.WriteString(sep + "\n")
-		sb.WriteString("Header\n")
-		sb.WriteString(sep + "\n")
-		sb.WriteString(string(headerJSON))
-		sb.WriteString("\n\n")
-		sb.WriteString(sep + "\n")
-		sb.WriteString("Payload\n")
-		sb.WriteString(sep + "\n")
-		sb.WriteString(string(payloadJSON))
-		sb.WriteString("\n\n")
-		sb.WriteString(sep + "\n")
-		if decoded.IsExpired {
-			sb.WriteString("Status: EXPIRED")
-		} else if decoded.ExpiresAt == nil {
-			sb.WriteString("Status: No expiry claim (exp)")
-		} else {
-			fmt.Fprintf(&sb, "Status: Valid — expires at %s", decoded.ExpiresAt.UTC().Format("2006-01-02 15:04:05 UTC"))
+		r := result{
+			title: "Decoded JWT",
+			sections: []section{
+				{title: "Header", body: string(headerJSON)},
+				{title: "Payload", body: string(payloadJSON)},
+			},
 		}
-		sb.WriteString("\n")
-		return navigateMsg{to: screenResult, result: sb.String()}
+		const layout = "2006-01-02 15:04:05 UTC"
+		switch {
+		case decoded.ExpiresAt == nil:
+			r.status = "No expiry claim (exp)"
+		case decoded.IsExpired:
+			r.status, r.warn = "Expired at "+decoded.ExpiresAt.Format(layout), true
+		default:
+			r.status = "Not expired: expires at " + decoded.ExpiresAt.Format(layout)
+		}
+		r.status += " · signature not verified"
+		return showResult(r)
 	}
 }
 
-func (m jwtFormModel) view() string {
-	var sb strings.Builder
-
-	sb.WriteString(titleStyle.Render("Decode JWT"))
-	sb.WriteString("\n\n")
-
-	if m.decoding {
-		sb.WriteString(selectedStyle.Render("Decoding token…"))
-		sb.WriteString("\n")
-		return sb.String()
-	}
-
-	focused := m.focused == jwtFieldToken
-	var lbl string
-	if focused {
-		lbl = selectedStyle.Render(fmt.Sprintf("▶  %-20s", "JWT Token"))
-	} else {
-		lbl = normalStyle.Render(fmt.Sprintf("   %-20s", "JWT Token"))
-	}
-	sb.WriteString(lbl + "  " + m.tokenInput.View() + "\n")
-	sb.WriteString("\n")
-
-	if m.focused == jwtFieldSubmit {
-		sb.WriteString(selectedStyle.Render("▶  [ Decode ]"))
-	} else {
-		sb.WriteString(normalStyle.Render("   [ Decode ]"))
-	}
-	sb.WriteString("\n")
-
-	sb.WriteString(helpStyle.Render("\ntab/↓ next  shift+tab/↑ prev  enter confirm  esc back"))
-	return sb.String()
+func (m jwtFormModel) page(width int) page {
+	body := renderInput(m.focused == jwtFieldToken, "JWT", m.tokenInput, width) +
+		renderButton(m.focused == jwtFieldSubmit, "Decode")
+	return page{title: "Decode JWT", body: body, help: []key{{"tab/↑/↓", "move"}, {"enter", "confirm"}, {"esc", "back"}}}
 }

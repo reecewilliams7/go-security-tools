@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -18,7 +19,7 @@ const (
 // navigateMsg triggers a screen transition.
 type navigateMsg struct {
 	to     screen
-	result string
+	result result
 }
 
 func navigate(to screen) tea.Cmd {
@@ -28,6 +29,7 @@ func navigate(to screen) tea.Cmd {
 // Model is the root TUI model that owns all screen sub-models.
 type Model struct {
 	version string
+	copy    clipboardFunc
 	screen  screen
 	menu    menuModel
 	jwk     jwkFormModel
@@ -35,35 +37,34 @@ type Model struct {
 	pkce    pkceFormModel
 	jwt     jwtFormModel
 	result  resultModel
+	spinner spinner.Model
 	width   int
 	height  int
 }
 
-// NewModel returns the initial root model showing the main menu. version is shown
-// next to the title.
+// NewModel returns the initial root model showing the main menu. version is
+// shown in the banner.
 func NewModel(version string) Model {
 	return Model{
 		version: version,
+		copy:    copyToClipboard,
 		screen:  screenMenu,
-		menu:    newMenuModel(version),
+		spinner: spinner.New(spinner.WithSpinner(spinner.Dot), spinner.WithStyle(focusStyle)),
+		width:   defaultWidth,
+		height:  defaultHeight,
 	}
 }
 
+// Init implements tea.Model.
 func (m Model) Init() tea.Cmd { return nil }
 
+// Update implements tea.Model.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.menu.width, m.menu.height = msg.Width, msg.Height
-		m.jwk.width, m.jwk.height = msg.Width, msg.Height
-		m.cc.width, m.cc.height = msg.Width, msg.Height
-		m.pkce.width, m.pkce.height = msg.Width, msg.Height
-		m.jwt.width, m.jwt.height = msg.Width, msg.Height
 		if m.screen == screenResult {
-			m.result.viewport.Width = msg.Width
-			m.result.viewport.Height = msg.Height - 5
-			m.result.viewport.SetContent(wrapContent(m.result.content, msg.Width))
+			m.result = m.result.resize(msg.Width, msg.Height)
 		}
 		return m, nil
 
@@ -72,83 +73,97 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		}
 
+	case spinner.TickMsg:
+		if !m.busy() {
+			return m, nil
+		}
+		var cmd tea.Cmd
+		m.spinner, cmd = m.spinner.Update(msg)
+		return m, cmd
+
 	case navigateMsg:
-		return m.handleNavigate(msg)
+		return m.handleNavigate(msg), nil
 	}
 
+	wasBusy := m.busy()
+	var cmd tea.Cmd
 	switch m.screen {
 	case screenMenu:
-		var cmd tea.Cmd
 		m.menu, cmd = m.menu.update(msg)
-		return m, cmd
 	case screenJWKForm:
-		var cmd tea.Cmd
 		m.jwk, cmd = m.jwk.update(msg)
-		return m, cmd
 	case screenCCForm:
-		var cmd tea.Cmd
 		m.cc, cmd = m.cc.update(msg)
-		return m, cmd
 	case screenPKCEForm:
-		var cmd tea.Cmd
 		m.pkce, cmd = m.pkce.update(msg)
-		return m, cmd
 	case screenJWTForm:
-		var cmd tea.Cmd
 		m.jwt, cmd = m.jwt.update(msg)
-		return m, cmd
 	case screenResult:
-		var cmd tea.Cmd
 		m.result, cmd = m.result.update(msg)
-		return m, cmd
 	}
-	return m, nil
+	if !wasBusy && m.busy() {
+		cmd = tea.Batch(cmd, m.spinner.Tick)
+	}
+	return m, cmd
 }
 
-func (m Model) View() string {
+// busy reports whether the current form is waiting for its result.
+func (m Model) busy() bool {
 	switch m.screen {
-	case screenMenu:
-		return m.menu.view()
 	case screenJWKForm:
-		return m.jwk.view()
+		return m.jwk.generating
 	case screenCCForm:
-		return m.cc.view()
+		return m.cc.generating
 	case screenPKCEForm:
-		return m.pkce.view()
+		return m.pkce.generating
 	case screenJWTForm:
-		return m.jwt.view()
-	case screenResult:
+		return m.jwt.decoding
+	}
+	return false
+}
+
+// View implements tea.Model.
+func (m Model) View() string {
+	if m.screen == screenResult {
 		return m.result.view()
 	}
-	return ""
+
+	inner := panelContentWidth(m.width)
+	var p page
+	switch m.screen {
+	case screenMenu:
+		p = m.menu.page()
+	case screenJWKForm:
+		p = m.jwk.page(inner)
+	case screenCCForm:
+		p = m.cc.page(inner)
+	case screenPKCEForm:
+		p = m.pkce.page(inner)
+	case screenJWTForm:
+		p = m.jwt.page(inner)
+	}
+	if m.busy() {
+		p.body = m.spinner.View() + " " + textStyle.Render("Working on it…")
+		p.help = []key{{"ctrl+c", "quit"}}
+	}
+	return renderPage(p, m.version, m.width)
 }
 
-func (m Model) handleNavigate(nav navigateMsg) (Model, tea.Cmd) {
+func (m Model) handleNavigate(nav navigateMsg) Model {
 	m.screen = nav.to
 	switch nav.to {
 	case screenJWKForm:
 		m.jwk = newJWKFormModel()
-		m.jwk.width, m.jwk.height = m.width, m.height
-		return m, m.jwk.init()
 	case screenCCForm:
 		m.cc = newCCFormModel()
-		m.cc.width, m.cc.height = m.width, m.height
-		return m, m.cc.init()
 	case screenPKCEForm:
 		m.pkce = newPKCEFormModel()
-		m.pkce.width, m.pkce.height = m.width, m.height
-		return m, m.pkce.init()
 	case screenJWTForm:
 		m.jwt = newJWTFormModel()
-		m.jwt.width, m.jwt.height = m.width, m.height
-		return m, m.jwt.init()
 	case screenMenu:
-		m.menu = newMenuModel(m.version)
-		m.menu.width, m.menu.height = m.width, m.height
-		return m, nil
+		m.menu = menuModel{}
 	case screenResult:
-		m.result = newResultModel(nav.result, m.width, m.height)
-		return m, m.result.init()
+		m.result = newResultModel(nav.result, m.copy, m.version, m.width, m.height)
 	}
-	return m, nil
+	return m
 }

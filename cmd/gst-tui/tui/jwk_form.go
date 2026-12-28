@@ -121,7 +121,10 @@ func (m jwkFormModel) update(msg tea.Msg) (jwkFormModel, tea.Cmd) {
 					m.jwks = !m.jwks
 				}
 			}
-			return m, nil
+			// Paths and file names may contain spaces, so let those inputs have it.
+			if m.focused != jwkFieldOutputPath && m.focused != jwkFieldOutputFile {
+				return m, nil
+			}
 		}
 	}
 

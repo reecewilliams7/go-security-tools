@@ -3,7 +3,6 @@ package tui
 import (
 	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -37,8 +36,6 @@ type ccFormModel struct {
 	secretLengthInput textinput.Model
 	secretEncodingIdx int
 	generating        bool
-	width             int
-	height            int
 }
 
 func newCCFormModel() ccFormModel {
@@ -60,8 +57,6 @@ func newCCFormModel() ccFormModel {
 		secretLengthInput: length,
 	}
 }
-
-func (m ccFormModel) init() tea.Cmd { return nil }
 
 func (m ccFormModel) update(msg tea.Msg) (ccFormModel, tea.Cmd) {
 	if m.generating {
@@ -189,7 +184,7 @@ func (m ccFormModel) submitCmd() tea.Cmd {
 		case "nanoid":
 			idCreator = clientcredentials.NewNanoidClientIDCreator()
 		default:
-			return navigateMsg{to: screenResult, result: fmt.Sprintf("Unknown client ID type: %s", idType)}
+			return showError("Choosing client ID type", fmt.Errorf("unknown type %q", idType))
 		}
 
 		var secretCreator clientcredentials.ClientSecretCreator
@@ -197,83 +192,32 @@ func (m ccFormModel) submitCmd() tea.Cmd {
 		case "crypto-rand":
 			secretCreator = clientcredentials.NewCryptoRandClientSecretCreatorWithConfig(secretLen, secretEncoding)
 		default:
-			return navigateMsg{to: screenResult, result: fmt.Sprintf("Unknown client secret type: %s", secretType)}
+			return showError("Choosing client secret type", fmt.Errorf("unknown type %q", secretType))
 		}
 
 		ccc := clientcredentials.NewClientCredentialsCreator(idCreator, secretCreator)
 
-		sep := strings.Repeat("─", 60)
-		var sb strings.Builder
+		r := result{title: "Client credentials"}
 		for i := 1; i <= count; i++ {
 			cc, err := ccc.CreateClientCredentials()
 			if err != nil {
-				return navigateMsg{to: screenResult, result: fmt.Sprintf("Error creating credentials: %v", err)}
+				return showError("Creating credentials", err)
 			}
-			sb.WriteString(sep + "\n")
-			fmt.Fprintf(&sb, "Credentials %d\n", i)
-			sb.WriteString(sep + "\n")
-			fmt.Fprintf(&sb, "Client ID:     %s\n", cc.ClientID())
-			fmt.Fprintf(&sb, "Client Secret: %s\n\n", cc.ClientSecret())
+			r.sections = append(r.sections,
+				section{title: fmt.Sprintf("Credentials %d · Client ID", i), body: cc.ClientID()},
+				section{title: fmt.Sprintf("Credentials %d · Client secret", i), body: cc.ClientSecret()},
+			)
 		}
-		return navigateMsg{to: screenResult, result: sb.String()}
+		return showResult(r)
 	}
 }
 
-func (m ccFormModel) view() string {
-	var sb strings.Builder
-
-	sb.WriteString(titleStyle.Render("Create Client Credentials"))
-	sb.WriteString("\n\n")
-
-	if m.generating {
-		sb.WriteString(selectedStyle.Render("Generating credentials, please wait…"))
-		sb.WriteString("\n")
-		return sb.String()
-	}
-
-	sb.WriteString(m.renderField(ccFieldCount, "Count", m.countInput.View()))
-	sb.WriteString(m.renderField(ccFieldIDType, "Client ID Type",
-		m.renderSelector(idTypeOptions, m.idTypeIdx, m.focused == ccFieldIDType)))
-	sb.WriteString(m.renderField(ccFieldSecretType, "Client Secret Type",
-		m.renderSelector(secretOptions, m.secretTypeIdx, m.focused == ccFieldSecretType)))
-	sb.WriteString(m.renderField(ccFieldSecretLength, "Secret Length", m.secretLengthInput.View()))
-	sb.WriteString(m.renderField(ccFieldSecretEncoding, "Secret Encoding",
-		m.renderSelector(encodingOptions, m.secretEncodingIdx, m.focused == ccFieldSecretEncoding)))
-	sb.WriteString("\n")
-
-	if m.focused == ccFieldSubmit {
-		sb.WriteString(selectedStyle.Render("▶  [ Generate ]"))
-	} else {
-		sb.WriteString(normalStyle.Render("   [ Generate ]"))
-	}
-	sb.WriteString("\n")
-
-	sb.WriteString(helpStyle.Render("\ntab/↓ next  shift+tab/↑ prev  ←/→ change option  enter confirm  esc back"))
-	return sb.String()
-}
-
-func (m ccFormModel) renderField(f ccField, label, value string) string {
-	focused := m.focused == f
-	var lbl string
-	if focused {
-		lbl = focusedLabelStyle.Render(fmt.Sprintf("▶  %-20s", label+":"))
-	} else {
-		lbl = unfocusedLabelStyle.Render(fmt.Sprintf("   %-20s", label+":"))
-	}
-	return lbl + " " + value + "\n"
-}
-
-func (m ccFormModel) renderSelector(options []string, idx int, focused bool) string {
-	left, right := "  ", "  "
-	if idx > 0 {
-		left = "◀ "
-	}
-	if idx < len(options)-1 {
-		right = " ▶"
-	}
-	text := left + options[idx] + right
-	if focused {
-		return selectedStyle.Render(text)
-	}
-	return normalStyle.Render(text)
+func (m ccFormModel) page(width int) page {
+	body := renderInput(m.focused == ccFieldCount, "Count", m.countInput, width) +
+		renderSelector(m.focused == ccFieldIDType, "Client ID type", idTypeOptions, m.idTypeIdx) +
+		renderSelector(m.focused == ccFieldSecretType, "Client secret type", secretOptions, m.secretTypeIdx) +
+		renderInput(m.focused == ccFieldSecretLength, "Secret length", m.secretLengthInput, width) +
+		renderSelector(m.focused == ccFieldSecretEncoding, "Secret encoding", encodingOptions, m.secretEncodingIdx) +
+		renderButton(m.focused == ccFieldSubmit, "Generate")
+	return page{title: "Create client credentials", body: body, help: []key{{"tab/↑/↓", "move"}, {"←/→", "change"}, {"enter", "confirm"}, {"esc", "back"}}}
 }

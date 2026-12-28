@@ -1,9 +1,7 @@
 package tui
 
 import (
-	"encoding/json"
 	"fmt"
-	"io"
 	"strconv"
 	"strings"
 
@@ -51,8 +49,6 @@ type jwkFormModel struct {
 	outputPath textinput.Model
 	outputFile textinput.Model
 	generating bool
-	width      int
-	height     int
 }
 
 func newJWKFormModel() jwkFormModel {
@@ -62,7 +58,7 @@ func newJWKFormModel() jwkFormModel {
 	count.Width = 5
 
 	path := textinput.New()
-	path.Placeholder = "(leave empty for console output)"
+	path.Placeholder = "(leave empty to show the keys here)"
 	path.CharLimit = 256
 	path.Width = 45
 
@@ -80,8 +76,6 @@ func newJWKFormModel() jwkFormModel {
 	}
 	return m
 }
-
-func (m jwkFormModel) init() tea.Cmd { return nil }
 
 func (m jwkFormModel) update(msg tea.Msg) (jwkFormModel, tea.Cmd) {
 	if m.generating {
@@ -216,148 +210,76 @@ func (m jwkFormModel) submitCmd() tea.Cmd {
 			creator = jwk.NewRSAJSONWebKeyCreator(2048)
 		}
 
-		writeToFile := outputPath != ""
-		var writer internaljwk.JWKOutputWriter
-		if writeToFile {
-			writer = internaljwk.NewFileJwkOutputWriter(io.Discard, outputPath, outputFile, base64, pemKeys)
+		if outputPath != "" {
+			return writeJWKFiles(creator, count, outputPath, outputFile, base64, pemKeys)
 		}
+		return showJWKs(creator, keyType, count, base64, pemKeys, jwks)
+	}
+}
 
-		var sb strings.Builder
-		var outputs []*internaljwk.JWKOutput
-		for i := 1; i <= count; i++ {
-			o, err := creator.Create()
-			if err != nil {
-				return navigateMsg{to: screenResult, result: fmt.Sprintf("Error creating JWK: %v", err)}
-			}
-			outputs = append(outputs, o)
+// writeJWKFiles writes the keys to disk and lists the files that were created.
+func writeJWKFiles(creator jwk.JWKCreator, count int, outputPath, outputFile string, base64, pemKeys bool) tea.Msg {
+	r := result{title: "Keys written to " + outputPath}
+	for i := 1; i <= count; i++ {
+		o, err := creator.Create()
+		if err != nil {
+			return showError("Creating JWK", err)
+		}
+		var written strings.Builder
+		w := internaljwk.NewFileJwkOutputWriter(&written, outputPath, outputFile, base64, pemKeys)
+		if err := w.Write(o, i); err != nil {
+			return showError("Writing JWK to file", err)
+		}
+		r.sections = append(r.sections, section{title: fmt.Sprintf("JWK %d · Files", i), body: written.String()})
+	}
+	return showResult(r)
+}
 
-			if writeToFile {
-				if err := writer.Write(o, i); err != nil {
-					return navigateMsg{to: screenResult, result: fmt.Sprintf("Error writing JWK to file: %v", err)}
-				}
-				fmt.Fprintf(&sb, "JWK %d — private key written to %s/%s-%d.jwk\n", i, outputPath, outputFile, i)
-				fmt.Fprintf(&sb, "JWK %d — public  key written to %s/%s-pub-%d.jwk\n", i, outputPath, outputFile, i)
-				if base64 {
-					fmt.Fprintf(&sb, "JWK %d — base64      written to %s/%s-base64-%d.jwk\n", i, outputPath, outputFile, i)
-				}
-				if pemKeys {
-					fmt.Fprintf(&sb, "JWK %d — PEM public  written to %s/%s-%d.pub\n", i, outputPath, outputFile, i)
-					fmt.Fprintf(&sb, "JWK %d — PEM private written to %s/%s-%d.key\n", i, outputPath, outputFile, i)
-				}
-			} else {
-				sep := strings.Repeat("─", 60)
-				sb.WriteString(sep + "\n")
-				fmt.Fprintf(&sb, "JWK %d  (%s)\n", i, keyType)
-				sb.WriteString(sep + "\n\n")
-				sb.WriteString("Private Key:\n")
-				sb.WriteString(o.JWKString)
-				if o.JWKPublicString != "" {
-					sb.WriteString("\n\nPublic Key:\n")
-					sb.WriteString(o.JWKPublicString)
-				}
-				sb.WriteString("\n")
-				if base64 {
-					sb.WriteString("\nBase64 Encoded Private Key:\n")
-					sb.WriteString(o.Base64JWK)
-					sb.WriteString("\n")
-				}
-				if pemKeys && o.PEMPrivateKey != "" {
-					fmt.Fprintf(&sb, "\nPEM %s Private Key:\n", o.JWK.KeyType())
-					sb.WriteString(o.PEMPrivateKey)
-					fmt.Fprintf(&sb, "\nPEM %s Public Key:\n", o.JWK.KeyType())
-					sb.WriteString(o.PEMPublicKey)
-				}
+// showJWKs presents each representation of each key as its own section, so any
+// of them can be copied without the text around it.
+func showJWKs(creator jwk.JWKCreator, keyType string, count int, base64, pemKeys, jwks bool) tea.Msg {
+	r := result{title: keyType + " keys"}
+	var outputs []*internaljwk.JWKOutput
+	for i := 1; i <= count; i++ {
+		o, err := creator.Create()
+		if err != nil {
+			return showError("Creating JWK", err)
+		}
+		outputs = append(outputs, o)
+
+		add := func(name, body string) {
+			if body != "" {
+				r.sections = append(r.sections, section{title: fmt.Sprintf("JWK %d · %s", i, name), body: body})
 			}
 		}
-
-		if jwks && !writeToFile {
-			var rawKeys []json.RawMessage
-			for _, o := range outputs {
-				if o.JWKPublicString != "" {
-					rawKeys = append(rawKeys, json.RawMessage(o.JWKPublicString))
-				} else if o.JWKString != "" {
-					rawKeys = append(rawKeys, json.RawMessage(o.JWKString))
-				}
-			}
-			jwksBytes, _ := json.MarshalIndent(map[string]any{"keys": rawKeys}, "", "  ")
-			sb.WriteString("\n" + strings.Repeat("─", 60) + "\n")
-			sb.WriteString("JWKS (Public Keys):\n")
-			sb.WriteString(string(jwksBytes) + "\n")
+		add("Private key", o.JWKString)
+		add("Public key", o.JWKPublicString)
+		if base64 {
+			add("Base64 private key", o.Base64JWK)
 		}
-
-		return navigateMsg{to: screenResult, result: sb.String()}
+		if pemKeys {
+			add("PEM private key", o.PEMPrivateKey)
+			add("PEM public key", o.PEMPublicKey)
+		}
 	}
+	if jwks {
+		set, err := internaljwk.MarshalJWKS(outputs)
+		if err != nil {
+			return showError("Building JWKS", err)
+		}
+		r.sections = append(r.sections, section{title: "JWKS · Public keys", body: string(set)})
+	}
+	return showResult(r)
 }
 
-func (m jwkFormModel) view() string {
-	var sb strings.Builder
-
-	sb.WriteString(titleStyle.Render("Create JWK"))
-	sb.WriteString("\n\n")
-
-	if m.generating {
-		sb.WriteString(selectedStyle.Render("Generating keys, please wait…"))
-		sb.WriteString("\n")
-		return sb.String()
-	}
-
-	sb.WriteString(m.renderField(jwkFieldKeyType, "Key Type",
-		m.renderSelector(keyTypeOptions, m.keyTypeIdx, m.focused == jwkFieldKeyType)))
-	sb.WriteString(m.renderField(jwkFieldCount, "Count", m.countInput.View()))
-	sb.WriteString(m.renderField(jwkFieldBase64, "Output Base64",
-		m.renderToggle(m.base64, m.focused == jwkFieldBase64)))
-	sb.WriteString(m.renderField(jwkFieldPEMKeys, "Output PEM Keys",
-		m.renderToggle(m.pemKeys, m.focused == jwkFieldPEMKeys)))
-	sb.WriteString(m.renderField(jwkFieldJWKS, "Output JWKS",
-		m.renderToggle(m.jwks, m.focused == jwkFieldJWKS)))
-	sb.WriteString(m.renderField(jwkFieldOutputPath, "Output Path", m.outputPath.View()))
-	sb.WriteString(m.renderField(jwkFieldOutputFile, "Output File", m.outputFile.View()))
-	sb.WriteString("\n")
-
-	if m.focused == jwkFieldSubmit {
-		sb.WriteString(selectedStyle.Render("▶  [ Generate ]"))
-	} else {
-		sb.WriteString(normalStyle.Render("   [ Generate ]"))
-	}
-	sb.WriteString("\n")
-
-	sb.WriteString(helpStyle.Render("\ntab/↓ next  shift+tab/↑ prev  ←/→ change option  space toggle  enter confirm  esc back"))
-	return sb.String()
-}
-
-func (m jwkFormModel) renderField(f jwkField, label, value string) string {
-	focused := m.focused == f
-	var lbl string
-	if focused {
-		lbl = focusedLabelStyle.Render(fmt.Sprintf("▶  %-18s", label+":"))
-	} else {
-		lbl = unfocusedLabelStyle.Render(fmt.Sprintf("   %-18s", label+":"))
-	}
-	return lbl + " " + value + "\n"
-}
-
-func (m jwkFormModel) renderSelector(options []string, idx int, focused bool) string {
-	left, right := "  ", "  "
-	if idx > 0 {
-		left = "◀ "
-	}
-	if idx < len(options)-1 {
-		right = " ▶"
-	}
-	text := left + options[idx] + right
-	if focused {
-		return selectedStyle.Render(text)
-	}
-	return normalStyle.Render(text)
-}
-
-func (m jwkFormModel) renderToggle(val, focused bool) string {
-	label := "[ ]  No"
-	if val {
-		label = "[✓]  Yes"
-	}
-	if focused {
-		return selectedStyle.Render(label)
-	}
-	return normalStyle.Render(label)
+func (m jwkFormModel) page(width int) page {
+	body := renderSelector(m.focused == jwkFieldKeyType, "Key type", keyTypeOptions, m.keyTypeIdx) +
+		renderInput(m.focused == jwkFieldCount, "Count", m.countInput, width) +
+		renderToggle(m.focused == jwkFieldBase64, "Output Base64", m.base64) +
+		renderToggle(m.focused == jwkFieldPEMKeys, "Output PEM keys", m.pemKeys) +
+		renderToggle(m.focused == jwkFieldJWKS, "Output JWKS", m.jwks) +
+		renderInput(m.focused == jwkFieldOutputPath, "Output path", m.outputPath, width) +
+		renderInput(m.focused == jwkFieldOutputFile, "Output file", m.outputFile, width) +
+		renderButton(m.focused == jwkFieldSubmit, "Generate")
+	return page{title: "Create JWK", body: body, help: []key{{"tab/↑/↓", "move"}, {"←/→", "change"}, {"space", "toggle"}, {"enter", "confirm"}, {"esc", "back"}}}
 }

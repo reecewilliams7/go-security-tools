@@ -293,3 +293,20 @@ func TestJWKSFile(t *testing.T) {
 		})
 	}
 }
+
+func TestSpacesInJWKForm(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "my keys")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatalf("Mkdir() err = %v", err)
+	}
+	m, _ := newTestModel(t, 80, 24)
+	// A space in Count is ignored, so "2" stays a valid number.
+	m = press(t, m, "enter", "tab", "2", "space", "tab", "tab", "tab", "tab")
+	press(t, m, strings.TrimSuffix(dir, " keys"), "space", "keys", "tab", "space", "v2", "tab", "enter")
+
+	for _, name := range []string{"create-jwk v2-1.jwk", "create-jwk v2-2.jwk"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Errorf("private key file: %v", err)
+		}
+	}
+}

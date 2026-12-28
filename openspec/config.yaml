@@ -1,0 +1,27 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  go-security-tools generates and inspects OAuth 2.0 / OpenID Connect artifacts
+  (JWKs, client credentials, PKCE pairs, decoded JWTs). Go module
+  github.com/reecewilliams7/go-security-tools; the Go version is the go directive
+  in go.mod. Three apps share the same library packages: gst (cobra/viper CLI),
+  gst-tui (Bubble Tea + Lip Gloss) and gst-web (net/http + html/template).
+  Architecture: public packages jwk/, clientcredentials/ and pkce/ expose small
+  Create() interfaces; internal/ holds output writers, JWT decoding and the web
+  handlers; package main only wires. A new algorithm or ID type must be wired
+  into the CLI, the TUI and the web UI. CLI configuration precedence: flags >
+  GST_* env vars > defaults.
+  Must-never rules: never use a non-cryptographic random source for key
+  material; never log keys or secrets; never insert or remove characters in an
+  artifact the user will copy (JSON, PEM, secrets); never create a private key
+  file with a mode wider than 0600.
+  Conventions: errors wrapped with %w, injected slog loggers, table-driven tests
+  run with -race, golangci-lint v2 clean.
+  The specs under openspec/specs/ were reverse-engineered from the code as a
+  baseline. See AGENTS.md for the contributor guide.
+
+rules:
+  tasks:
+    - Every task names the files it touches and ends with "Verify with …"
+    - The last task group runs make test and make lint

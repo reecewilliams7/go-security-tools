@@ -49,3 +49,10 @@ The web UI SHALL answer a failed render with a plain 500 response and log the ca
 #### Scenario: Port in use
 - **WHEN** port 8080 is not available
 - **THEN** the error is logged and the exit status is 1
+
+### Requirement: JWKS for asymmetric keys only
+The web UI SHALL reject a JWKS request for a symmetric key type with an error on the page.
+
+#### Scenario: Symmetric key type
+- **WHEN** the JWK form is submitted with JWKS output and `HS256`, `HS384` or `HS512`
+- **THEN** the page explains that the key type has no public key, and no keys are generated

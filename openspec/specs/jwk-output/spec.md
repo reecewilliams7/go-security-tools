@@ -38,7 +38,7 @@ With `--output-path`, the CLI SHALL write each key to numbered files in that dir
 - **THEN** the corresponding files are created empty
 
 ### Requirement: JWKS output
-With `--output-jwks`, the CLI SHALL combine all keys from the run into one JSON Web Key Set, holding the public half of each asymmetric key.
+With `--output-jwks`, the CLI SHALL combine the public half of every key from the run into one JSON Web Key Set. A JWKS SHALL never contain private or symmetric key material.
 
 #### Scenario: Console
 - **WHEN** no output path is set
@@ -49,5 +49,5 @@ With `--output-jwks`, the CLI SHALL combine all keys from the run into one JSON 
 - **THEN** the set is written to `<output-file>.jwks` with mode `0644`
 
 #### Scenario: Symmetric keys
-- **WHEN** the run generated HMAC keys
-- **THEN** the set contains the full secret keys, because they have no public half
+- **WHEN** `--output-jwks` is used with `HS256`, `HS384` or `HS512`
+- **THEN** the command fails with an error saying the key type has no public key, and no key is printed or written
